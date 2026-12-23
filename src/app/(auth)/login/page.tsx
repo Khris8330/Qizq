@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
+import { OAuthButtons } from "@/components/auth/oauth-buttons";
 import { Loader2 } from "lucide-react";
 
 function LoginForm() {
@@ -103,6 +104,10 @@ function LoginForm() {
           Log in
         </Button>
       </form>
+
+      <div className="mt-6">
+        <OAuthButtons />
+      </div>
     </div>
   );
 }

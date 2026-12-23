@@ -18,7 +18,6 @@ export default async function PublicProfilePage({
     redirect(`/login?redirect=/profile/${id}`);
   }
 
-  // If viewing your own profile, redirect to the edit-friendly /profile
   if (user.id === id) {
     redirect("/profile");
   }
@@ -32,6 +31,13 @@ export default async function PublicProfilePage({
   if (!profile) {
     notFound();
   }
+
+  const { data: portfolio } = await supabase
+    .from("portfolio_items")
+    .select("id, title, description, image_url, project_url")
+    .eq("profile_id", id)
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: false });
 
   const display = {
     id: profile.id,
@@ -54,5 +60,11 @@ export default async function PublicProfilePage({
     avatar_url: profile.avatar_url || null,
   };
 
-  return <PublicProfileClient profile={display} currentUserId={user.id} />;
+  return (
+    <PublicProfileClient
+      profile={display}
+      currentUserId={user.id}
+      portfolio={portfolio || []}
+    />
+  );
 }

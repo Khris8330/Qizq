@@ -8,6 +8,7 @@ import {
   MessageSquare,
   BadgeCheck,
   Briefcase,
+  ExternalLink,
 } from "lucide-react";
 
 interface Profile {
@@ -29,18 +30,26 @@ interface Profile {
   avatar_url: string | null;
 }
 
+interface PortfolioItem {
+  id: string;
+  title: string;
+  description: string | null;
+  image_url: string | null;
+  project_url: string | null;
+}
+
 export function PublicProfileClient({
   profile,
-  currentUserId,
+  portfolio = [],
 }: {
   profile: Profile;
   currentUserId: string;
+  portfolio?: PortfolioItem[];
 }) {
   const currencySymbol = profile.currency === "NGN" ? "₦" : "$";
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      {/* Header card */}
       <div className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
           <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-full bg-brand/10 text-3xl font-bold text-brand">
@@ -60,9 +69,7 @@ export function PublicProfileClient({
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-2xl font-bold text-gray-900">
-                    {profile.full_name}
-                  </h1>
+                  <h1 className="text-2xl font-bold text-gray-900">{profile.full_name}</h1>
                   {profile.is_top_rated && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">
                       <Star className="h-3.5 w-3.5 fill-amber-500 text-amber-500" />
@@ -82,9 +89,6 @@ export function PublicProfileClient({
                     <span className="inline-flex items-center gap-1">
                       <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
                       {profile.rating.toFixed(1)}
-                      {profile.reviews_count > 0 && (
-                        <span>({profile.reviews_count} reviews)</span>
-                      )}
                     </span>
                   )}
                   <span className="inline-flex items-center gap-1">
@@ -103,9 +107,7 @@ export function PublicProfileClient({
                   </p>
                 )}
                 {profile.is_available && (
-                  <p className="mt-1 text-sm font-medium text-emerald-600">
-                    Available now
-                  </p>
+                  <p className="mt-1 text-sm font-medium text-emerald-600">Available now</p>
                 )}
               </div>
             </div>
@@ -118,7 +120,7 @@ export function PublicProfileClient({
                 </Link>
               </Button>
               <Button variant="outline" asChild>
-                <Link href={`/jobs/new`}>Invite to Job</Link>
+                <Link href="/jobs/new">Invite to Job</Link>
               </Button>
             </div>
 
@@ -143,6 +145,54 @@ export function PublicProfileClient({
             <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-gray-600">
               {profile.bio}
             </p>
+          </section>
+
+          <section className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
+            <h2 className="text-lg font-semibold text-gray-900">Portfolio</h2>
+            {portfolio.length === 0 ? (
+              <p className="mt-3 text-sm text-gray-500">No portfolio items yet.</p>
+            ) : (
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                {portfolio.map((item) => (
+                  <div
+                    key={item.id}
+                    className="group overflow-hidden rounded-lg border border-gray-100 transition hover:border-brand/30 hover:shadow-md"
+                  >
+                    <div className="flex h-36 items-center justify-center bg-gradient-to-br from-brand/5 to-brand/10">
+                      {item.image_url ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={item.image_url}
+                          alt={item.title}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <span className="text-3xl font-bold text-brand/30">{item.title[0]}</span>
+                      )}
+                    </div>
+                    <div className="p-3">
+                      <p className="text-sm font-medium text-gray-900 group-hover:text-brand">
+                        {item.title}
+                      </p>
+                      {item.description && (
+                        <p className="mt-0.5 line-clamp-2 text-xs text-gray-500">{item.description}</p>
+                      )}
+                      {item.project_url && (
+                        <a
+                          href={item.project_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="mt-1 inline-flex items-center gap-1 text-xs text-brand hover:underline"
+                        >
+                          <ExternalLink className="h-3 w-3" />
+                          View
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </section>
         </div>
 

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
+import { OAuthButtons } from "@/components/auth/oauth-buttons";
 import { Loader2 } from "lucide-react";
 
 export default function SignupPage() {
@@ -42,7 +43,6 @@ export default function SignupPage() {
       return;
     }
 
-    // Create profile row
     if (data.user) {
       await supabase.from("profiles").upsert({
         id: data.user.id,
@@ -57,13 +57,10 @@ export default function SignupPage() {
 
   return (
     <div className="flex min-h-screen">
-      {/* Left panel */}
       <div className="hidden w-1/2 bg-brand lg:flex lg:flex-col lg:justify-between lg:p-12">
         <Logo variant="full-white" size="lg" />
         <div>
-          <h1 className="text-3xl font-bold text-white">
-            Join Qizq today
-          </h1>
+          <h1 className="text-3xl font-bold text-white">Join Qizq today</h1>
           <p className="mt-3 text-brand-soft">
             Get matched with the right opportunities or talent using intelligent matching.
           </p>
@@ -73,7 +70,6 @@ export default function SignupPage() {
         </p>
       </div>
 
-      {/* Right panel */}
       <div className="flex w-full flex-col justify-center px-6 py-12 lg:w-1/2 lg:px-16">
         <div className="mx-auto w-full max-w-md">
           <div className="mb-8 lg:hidden">
@@ -174,6 +170,10 @@ export default function SignupPage() {
               Create account
             </Button>
           </form>
+
+          <div className="mt-6">
+            <OAuthButtons />
+          </div>
         </div>
       </div>
     </div>

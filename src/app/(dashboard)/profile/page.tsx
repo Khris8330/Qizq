@@ -18,6 +18,13 @@ export default async function OwnProfilePage() {
     .eq("id", user.id)
     .single();
 
+  const { data: portfolio } = await supabase
+    .from("portfolio_items")
+    .select("id, title, description, image_url, project_url")
+    .eq("profile_id", user.id)
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: false });
+
   const displayProfile = {
     full_name: profile?.full_name || "User",
     headline: profile?.headline || "Freelancer",
@@ -40,5 +47,11 @@ export default async function OwnProfilePage() {
     avatar_url: profile?.avatar_url || null,
   };
 
-  return <ProfileClient profile={displayProfile} />;
+  return (
+    <ProfileClient
+      profile={displayProfile}
+      portfolio={portfolio || []}
+      isOwn
+    />
+  );
 }
