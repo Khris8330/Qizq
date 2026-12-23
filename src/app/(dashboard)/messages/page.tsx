@@ -18,29 +18,18 @@ export default async function MessagesPage({
 
   const params = await searchParams;
 
-  // Load conversations where the user is a participant
   const { data: conversations } = await supabase
     .from("conversations")
-    .select(
-      `
-      id,
-      participant_1,
-      participant_2,
-      last_message_at,
-      created_at
-    `
-    )
+    .select("id, participant_1, participant_2, last_message_at, created_at")
     .or(`participant_1.eq.${user.id},participant_2.eq.${user.id}`)
-    .order("last_message_at", { ascending: false, nullsFirst: false });
+    .order("last_message_at", { ascending: false });
 
   const convList = conversations || [];
 
-  // Collect the other participant ids
   const otherIds = convList.map((c) =>
     c.participant_1 === user.id ? c.participant_2 : c.participant_1
   );
 
-  // If starting a chat with someone new via ?with=
   if (params.with && !otherIds.includes(params.with)) {
     otherIds.push(params.with);
   }
@@ -50,15 +39,18 @@ export default async function MessagesPage({
         .from("profiles")
         .select("id, full_name, avatar_url, headline")
         .in("id", otherIds)
-    : { data: [] };
+    : { data: [] as { id: string; full_name: string | null; avatar_url: string | null; headline: string | null }[] };
 
-  const profileMap = Object.fromEntries(
-    (profiles || []).map((p) => [p.id, p])
-  );
+  const profileMap: Record<
+    string,
+    { id: string; full_name: string | null; avatar_url: string | null; headline: string | null }
+  > = {};
+  for (const p of profiles || []) {
+    profileMap[p.id] = p;
+  }
 
-  // Latest message per conversation (simple approach)
   const convIds = convList.map((c) => c.id);
-  let lastMessages: Record<
+  const lastMessages: Record<
     string,
     { content: string; created_at: string; sender_id: string; is_read: boolean }
   > = {};
@@ -72,13 +64,19 @@ export default async function MessagesPage({
 
     for (const m of msgs || []) {
       if (!lastMessages[m.conversation_id]) {
-        lastMessages[m.conversation_id] = m;
+        lastMessages[m.conversation_id] = {
+          content: m.content,
+          created_at: m.created_at,
+          sender_id: m.sender_id,
+          is_read: m.is_read ?? false,
+        };
       }
     }
   }
 
   const enriched = convList.map((c) => {
-    const otherId = c.participant_1 === user.id ? c.participant_2 : c.participant_1;
+    const otherId =
+      c.participant_1 === user.id ? c.participant_2 : c.participant_1;
     return {
       id: c.id,
       other: profileMap[otherId] || {

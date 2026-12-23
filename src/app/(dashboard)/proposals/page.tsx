@@ -35,7 +35,8 @@ export default async function ProposalsPage() {
     .eq("freelancer_id", user.id)
     .order("created_at", { ascending: false });
 
-  const list = proposals || [];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const list = (proposals || []) as any[];
 
   const statusColor: Record<string, string> = {
     pending: "bg-amber-50 text-amber-700",
@@ -52,15 +53,12 @@ export default async function ProposalsPage() {
           <h1 className="text-2xl font-bold text-gray-900">Proposals</h1>
           <p className="mt-1 text-gray-500">
             {list.length === 0
-              ? "You haven’t submitted any proposals yet."
+              ? "You haven\u2019t submitted any proposals yet."
               : `${list.length} proposal${list.length === 1 ? "" : "s"}`}
           </p>
         </div>
-        <Link
-          href="/jobs"
-          className="text-sm font-medium text-brand hover:underline"
-        >
-          Browse jobs →
+        <Link href="/jobs" className="text-sm font-medium text-brand hover:underline">
+          Browse jobs \u2192
         </Link>
       </div>
 
@@ -72,23 +70,14 @@ export default async function ProposalsPage() {
             href="/jobs"
             className="mt-3 inline-block text-sm font-medium text-brand hover:underline"
           >
-            Find work and submit your first proposal →
+            Find work and submit your first proposal \u2192
           </Link>
         </div>
       ) : (
         <div className="space-y-3">
-          {list.map((p: {
-            id: string;
-            bid_amount: number;
-            currency: string;
-            delivery_days: number | null;
-            cover_letter: string | null;
-            status: string;
-            created_at: string;
-            jobs: { id: string; title: string; status: string } | null;
-          }) => {
-            const symbol = p.currency === "NGN" ? "₦" : "$";
-            const job = p.jobs;
+          {list.map((p) => {
+            const symbol = p.currency === "NGN" ? "\u20a6" : "$";
+            const job = Array.isArray(p.jobs) ? p.jobs[0] : p.jobs;
             return (
               <div
                 key={p.id}

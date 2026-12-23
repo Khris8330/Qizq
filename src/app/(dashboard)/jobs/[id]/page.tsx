@@ -13,6 +13,13 @@ function timeAgo(iso: string | null) {
   return `${days} day${days === 1 ? "" : "s"} ago`;
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function getProfile(row: any) {
+  const p = row?.profiles;
+  if (!p) return null;
+  return Array.isArray(p) ? p[0] : p;
+}
+
 export default async function JobDetailPage({
   params,
 }: {
@@ -63,30 +70,21 @@ export default async function JobDetailPage({
     ? await supabase.from("profiles").select("skills").eq("id", user.id).single()
     : { data: null };
 
-  const userSkills: string[] = profile?.skills || [];
-  const skills = j.skills_required || [];
+  const userSkills: string[] = (profile?.skills as string[] | null) || [];
+  const skills: string[] = (j.skills_required as string[] | null) || [];
   let match = 50;
   if (userSkills.length && skills.length) {
-    const overlap = skills.filter((s: string) =>
+    const overlap = skills.filter((s) =>
       userSkills.some((us) => us.toLowerCase() === s.toLowerCase())
     ).length;
     match = Math.min(99, Math.round(40 + (overlap / skills.length) * 60));
   }
 
-  // Check if current user is the client (to show proposals management)
   const isOwner = user?.id === j.client_id;
+  const client = getProfile(j);
 
-  let proposals: {
-    id: string;
-    bid_amount: number;
-    currency: string;
-    delivery_days: number | null;
-    cover_letter: string | null;
-    status: string;
-    created_at: string;
-    freelancer_id: string;
-    profiles: { full_name: string | null; headline: string | null; average_rating: number | null } | null;
-  }[] = [];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let proposals: any[] = [];
 
   if (isOwner) {
     const { data: props } = await supabase
@@ -110,36 +108,47 @@ export default async function JobDetailPage({
       )
       .eq("job_id", id)
       .order("created_at", { ascending: false });
-    proposals = props || [];
+
+    proposals = (props || []).map((p) => {
+      const fp = getProfile(p);
+      return {
+        ...p,
+        profiles: fp,
+      };
+    });
   }
 
   const job = {
-    id: j.id,
-    title: j.title,
-    client_name: j.profiles?.full_name || "Client",
-    client_rating: Number(j.profiles?.average_rating) || 0,
-    client_jobs: j.profiles?.jobs_completed || 0,
-    is_verified: j.profiles?.is_verified || false,
+    id: j.id as string,
+    title: j.title as string,
+    client_name: (client?.full_name as string) || "Client",
+    client_rating: Number(client?.average_rating) || 0,
+    client_jobs: Number(client?.jobs_completed) || 0,
+    is_verified: Boolean(client?.is_verified),
     budget_min: Number(j.budget_min) || 0,
     budget_max: Number(j.budget_max) || 0,
-    budget_type: (j.budget_type === "hourly" ? "hourly" : "fixed") as "fixed" | "hourly",
-    currency: j.currency || "USD",
-    description: j.description,
+    budget_type: (j.budget_type === "hourly" ? "hourly" : "fixed") as
+      | "fixed"
+      | "hourly",
+    currency: (j.currency as string) || "USD",
+    description: j.description as string,
     skills,
-    posted_at: timeAgo(j.published_at || j.created_at),
+    posted_at: timeAgo(
+      (j.published_at as string | null) || (j.created_at as string | null)
+    ),
     avg_bid: 0,
     match_score: match,
-    experience_level: j.experience_level || "—",
-    proposals_count: j.proposals_count || proposals.length,
-    duration: j.duration || "—",
-    client_id: j.client_id,
-    status: j.status,
+    experience_level: (j.experience_level as string) || "\u2014",
+    proposals_count: Number(j.proposals_count) || proposals.length,
+    duration: (j.duration as string) || "\u2014",
+    client_id: j.client_id as string,
+    status: (j.status as string) || "open",
   };
 
   return (
     <JobDetailClient
       job={job}
-      isOwner={isOwner}
+      isOwner={!!isOwner}
       proposals={proposals}
       currentUserId={user?.id || null}
     />

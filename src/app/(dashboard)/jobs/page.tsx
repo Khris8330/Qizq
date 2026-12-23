@@ -13,6 +13,13 @@ function timeAgo(iso: string | null) {
   return new Date(iso).toLocaleDateString();
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function getProfile(row: any) {
+  const p = row?.profiles;
+  if (!p) return null;
+  return Array.isArray(p) ? p[0] : p;
+}
+
 export default async function JobsPage() {
   const supabase = await createClient();
   const {
@@ -23,7 +30,7 @@ export default async function JobsPage() {
     ? await supabase.from("profiles").select("skills").eq("id", user.id).single()
     : { data: null };
 
-  const userSkills: string[] = profile?.skills || [];
+  const userSkills: string[] = (profile?.skills as string[] | null) || [];
 
   const { data: jobs } = await supabase
     .from("jobs")
@@ -55,30 +62,10 @@ export default async function JobsPage() {
     .eq("status", "open")
     .order("published_at", { ascending: false });
 
-  const mapped = (jobs || []).map((j: {
-    id: string;
-    title: string;
-    description: string;
-    budget_min: number | null;
-    budget_max: number | null;
-    budget_type: string | null;
-    currency: string | null;
-    skills_required: string[] | null;
-    experience_level: string | null;
-    duration: string | null;
-    proposals_count: number | null;
-    published_at: string | null;
-    created_at: string | null;
-    client_id: string;
-    profiles: {
-      full_name: string | null;
-      average_rating: number | null;
-      jobs_completed: number | null;
-      is_verified: boolean | null;
-    } | null;
-  }) => {
-    const skills = j.skills_required || [];
-    // Simple skill-overlap match score (placeholder until ML engine)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const mapped = ((jobs || []) as any[]).map((j) => {
+    const skills: string[] = j.skills_required || [];
+    const client = getProfile(j);
     let match = 50;
     if (userSkills.length && skills.length) {
       const overlap = skills.filter((s) =>
@@ -90,24 +77,23 @@ export default async function JobsPage() {
     }
 
     return {
-      id: j.id,
-      title: j.title,
-      client_name: j.profiles?.full_name || "Client",
-      client_rating: Number(j.profiles?.average_rating) || 0,
-      client_jobs: j.profiles?.jobs_completed || 0,
-      is_verified: j.profiles?.is_verified || false,
+      id: j.id as string,
+      title: j.title as string,
+      client_name: (client?.full_name as string) || "Client",
+      client_rating: Number(client?.average_rating) || 0,
+      client_jobs: Number(client?.jobs_completed) || 0,
+      is_verified: Boolean(client?.is_verified),
       budget_min: Number(j.budget_min) || 0,
       budget_max: Number(j.budget_max) || 0,
-      budget_type: (j.budget_type === "hourly" ? "hourly" : "fixed") as "fixed" | "hourly",
-      currency: j.currency || "USD",
-      description: j.description,
+      budget_type: (j.budget_type === "hourly" ? "hourly" : "fixed") as
+        | "fixed"
+        | "hourly",
+      currency: (j.currency as string) || "USD",
+      description: j.description as string,
       skills,
       posted_at: timeAgo(j.published_at || j.created_at),
       avg_bid: 0,
       match_score: match,
-      experience_level: j.experience_level || "",
-      proposals_count: j.proposals_count || 0,
-      duration: j.duration || "",
     };
   });
 
