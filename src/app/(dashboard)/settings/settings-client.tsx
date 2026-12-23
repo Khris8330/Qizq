@@ -61,7 +61,6 @@ export function SettingsClient({
   userId,
   email,
   initialProfile,
-  initialCompletion,
 }: Props) {
   const router = useRouter();
   const [profile, setProfile] = useState<ProfileData>(initialProfile);
@@ -126,7 +125,7 @@ export function SettingsClient({
   const isAvailable = profile.availability === "available";
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Settings</h1>
@@ -261,7 +260,7 @@ export function SettingsClient({
                 value={profile.bio}
                 onChange={(e) => update("bio", e.target.value)}
                 className="mt-1.5 block w-full rounded-lg border border-gray-200 px-3.5 py-2.5 text-sm outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20"
-                placeholder="Tell clients about your experience, strengths, and the kind of work you do best..."
+                placeholder="Tell clients about your experience..."
               />
               <p className="mt-1 text-xs text-gray-400">
                 {profile.bio.length} characters (50+ recommended)
@@ -294,9 +293,7 @@ export function SettingsClient({
 
         <section className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
           <h2 className="text-lg font-semibold text-gray-900">Skills</h2>
-          <p className="mt-1 text-sm text-gray-500">
-            Add at least 3 skills so matching works well.
-          </p>
+          <p className="mt-1 text-sm text-gray-500">Add at least 3 skills so matching works well.</p>
 
           <div className="mt-3 flex flex-wrap gap-2">
             {profile.skills.map((skill) => (
