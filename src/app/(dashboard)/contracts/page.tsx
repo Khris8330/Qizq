@@ -16,20 +16,7 @@ export default async function ContractsPage() {
   const { data: contracts } = await supabase
     .from("contracts")
     .select(
-      `
-      id,
-      title,
-      amount,
-      currency,
-      status,
-      payment_status,
-      start_date,
-      due_date,
-      created_at,
-      client_id,
-      freelancer_id,
-      job_id
-    `
+      "id, title, amount, currency, status, payment_status, start_date, due_date, created_at, client_id, freelancer_id, job_id"
     )
     .or(`client_id.eq.${user.id},freelancer_id.eq.${user.id}`)
     .order("created_at", { ascending: false });
@@ -64,14 +51,16 @@ export default async function ContractsPage() {
             href="/jobs"
             className="mt-3 inline-block text-sm font-medium text-brand hover:underline"
           >
-            Browse jobs →
+            Browse jobs &rarr;
           </Link>
         </div>
       ) : (
         <div className="space-y-3">
           {list.map((c) => {
-            const symbol = c.currency === "NGN" ? "₦" : "$";
+            const symbol = c.currency === "NGN" ? "NGN " : "$";
             const isClient = c.client_id === user.id;
+            const badgeClass =
+              statusColor[c.status] || "bg-gray-100 text-gray-600";
             return (
               <div
                 key={c.id}
@@ -98,8 +87,10 @@ export default async function ContractsPage() {
                     )}
                   </div>
                   <span
-                    className={`rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${\n                      statusColor[c.status] || "bg-gray-100 text-gray-600"
-                    }`}
+                    className={
+                      "rounded-full px-2.5 py-1 text-xs font-semibold capitalize " +
+                      badgeClass
+                    }
                   >
                     {c.status}
                   </span>
