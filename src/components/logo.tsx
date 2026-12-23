@@ -12,6 +12,33 @@ const sizeMap = {
   lg: { mark: 48, text: "text-2xl" },
 };
 
+/** Concentric-ring Q mark matching the locked-in brand logo */
+function QMark({ fill, size }: { fill: string; size: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 100 100"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      {/* Outer ring */}
+      <path
+        d="M50 6C25.7 6 6 25.7 6 50c0 24.3 19.7 44 44 44 9.2 0 17.7-2.8 24.8-7.6L85 97l9-5.5-10.5-17.2C90.5 67.5 94 59.1 94 50 94 25.7 74.3 6 50 6zm0 10c18.8 0 34 15.2 34 34 0 7.1-2.2 13.7-6 19.2L69 54.5 57.5 61.5 68.5 80c-5.3 3.5-11.6 5.5-18.5 5.5-18.8 0-34-15.2-34-34S31.2 16 50 16z"
+        fill={fill}
+      />
+      {/* Middle ring */}
+      <path
+        d="M50 22c-15.5 0-28 12.5-28 28s12.5 28 28 28c5.9 0 11.3-1.8 15.8-4.9L58 61l-7.5 4.5L60 81.5c-3.1 1.6-6.5 2.5-10 2.5-15.5 0-28-12.5-28-28S34.5 22 50 22zm0 8c11 0 20 9 20 20s-9 20-20 20-20-9-20-20 9-20 20-20z"
+        fill={fill}
+      />
+      {/* Inner disc */}
+      <circle cx="50" cy="50" r="12" fill={fill} />
+    </svg>
+  );
+}
+
 export function Logo({ variant = "full", className, size = "md" }: LogoProps) {
   const { mark, text } = sizeMap[size];
 
@@ -19,23 +46,12 @@ export function Logo({ variant = "full", className, size = "md" }: LogoProps) {
     return (
       <div
         className={cn(
-          "flex items-center justify-center rounded-2xl bg-brand",
+          "flex items-center justify-center rounded-2xl bg-brand shadow-sm",
           className
         )}
         style={{ width: mark + 16, height: mark + 16 }}
       >
-        <svg
-          width={mark}
-          height={mark}
-          viewBox="0 0 100 100"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <path
-            d="M50 12C29.01 12 12 29.01 12 50C12 70.99 29.01 88 50 88C58.5 88 66.3 85.2 72.4 80.5L78 92L88 86L82 72C87.5 65.5 90.5 57.5 90.5 48.5C90.5 27.01 72.99 12 50 12ZM50 22C67.12 22 80.5 35.38 80.5 52.5C80.5 59.2 78.4 65.4 74.8 70.4L68 58L56 64L64 78C60 80.5 55.2 82 50 82C32.88 82 19.5 68.62 19.5 51.5C19.5 34.38 32.88 22 50 22Z"
-            fill="white"
-          />
-        </svg>
+        <QMark fill="white" size={mark} />
       </div>
     );
   }
@@ -44,19 +60,8 @@ export function Logo({ variant = "full", className, size = "md" }: LogoProps) {
   const fill = isWhite ? "white" : "#4A1C8C";
 
   return (
-    <div className={cn("flex items-center gap-2", className)}>
-      <svg
-        width={mark}
-        height={mark}
-        viewBox="0 0 100 100"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        <path
-          d="M50 8C26.8 8 8 26.8 8 50C8 73.2 26.8 92 50 92C59.5 92 68.2 88.8 75 83.2L82 96L94 90L86 74C92.5 66.5 96 58.5 96 50C96 26.8 77.2 8 50 8ZM50 20C70.4 20 86 35.6 86 56C86 63.5 83.5 70.5 79.2 76L71 60L57 67L66 84C61.5 86.5 56 88 50 88C29.6 88 14 72.4 14 52C14 31.6 29.6 20 50 20Z"
-          fill={fill}
-        />
-      </svg>
+    <div className={cn("flex items-center gap-2.5", className)}>
+      <QMark fill={fill} size={mark} />
       {(variant === "full" || variant === "full-white") && (
         <span
           className={cn(
