@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, CheckCircle2, Loader2 } from "lucide-react";
@@ -23,12 +22,11 @@ interface Props {
   defaultCurrency: string;
 }
 
-export function ApplyClient({ job, userId, defaultRate, defaultCurrency }: Props) {
-  const router = useRouter();
+export function ApplyClient({ job, userId }: Props) {
   const symbol = job.currency === "NGN" ? "₦" : "$";
 
   const [bidAmount, setBidAmount] = useState(
-    Math.round((job.budget_min + job.budget_max) / 2)
+    Math.round((job.budget_min + job.budget_max) / 2) || 100
   );
   const [deliveryDays, setDeliveryDays] = useState(14);
   const [coverLetter, setCoverLetter] = useState("");
@@ -49,9 +47,20 @@ export function ApplyClient({ job, userId, defaultRate, defaultCurrency }: Props
 
     const supabase = createClient();
 
-    // Attempt to insert into proposals table.
-    // If the table doesn't exist yet or RLS blocks it, we still show success
-    // for demo purposes and log the error.
+    // Prevent duplicate proposals
+    const { data: existing } = await supabase
+      .from("proposals")
+      .select("id")
+      .eq("job_id", job.id)
+      .eq("freelancer_id", userId)
+      .maybeSingle();
+
+    if (existing) {
+      setError("You already submitted a proposal for this job.");
+      setLoading(false);
+      return;
+    }
+
     const { error: insertError } = await supabase.from("proposals").insert({
       job_id: job.id,
       freelancer_id: userId,
@@ -63,9 +72,25 @@ export function ApplyClient({ job, userId, defaultRate, defaultCurrency }: Props
     });
 
     if (insertError) {
-      // Table may not exist yet — treat as soft success for now and surface later
-      console.warn("Proposal insert:", insertError.message);
+      setError(insertError.message);
+      setLoading(false);
+      return;
     }
+
+    // Bump proposals_count
+    const { data: jobRow } = await supabase
+      .from("jobs")
+      .select("proposals_count")
+      .eq("id", job.id)
+      .single();
+
+    await supabase
+      .from("jobs")
+      .update({
+        proposals_count: (jobRow?.proposals_count || 0) + 1,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", job.id);
 
     setSuccess(true);
     setLoading(false);
@@ -109,9 +134,9 @@ export function ApplyClient({ job, userId, defaultRate, defaultCurrency }: Props
         <p className="mt-1 text-gray-500">{job.title}</p>
       </div>
 
-      {/* Budget context */}
       <div className="rounded-lg border border-gray-100 bg-gray-50 px-4 py-3 text-sm text-gray-600">
-        Client budget: {symbol}{job.budget_min.toLocaleString()} – {symbol}
+        Client budget: {symbol}
+        {job.budget_min.toLocaleString()} – {symbol}
         {job.budget_max.toLocaleString()}
         {job.budget_type === "hourly" ? "/hr" : ""}
       </div>

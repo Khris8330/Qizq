@@ -22,6 +22,7 @@ export default async function SettingsPage() {
     <SettingsClient
       userId={user.id}
       email={user.email || ""}
+      initialCompletion={profile?.profile_completion || 0}
       initialProfile={{
         full_name: profile?.full_name || "",
         headline: profile?.headline || "",

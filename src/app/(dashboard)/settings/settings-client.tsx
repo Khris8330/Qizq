@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,7 @@ interface ProfileData {
   currency: string;
   bio: string;
   skills: string[];
-  availability: string; // 'available' | 'busy' | 'unavailable'
+  availability: string;
   role: string;
 }
 
@@ -22,6 +22,7 @@ interface Props {
   userId: string;
   email: string;
   initialProfile: ProfileData;
+  initialCompletion: number;
 }
 
 const skillSuggestions = [
@@ -42,12 +43,33 @@ const skillSuggestions = [
   "Product Design",
 ];
 
-export function SettingsClient({ userId, email, initialProfile }: Props) {
+function computeCompletion(p: ProfileData) {
+  let score = 0;
+  if (p.full_name.trim()) score += 15;
+  if (p.headline.trim()) score += 15;
+  if (p.location.trim()) score += 10;
+  if (p.hourly_rate > 0) score += 10;
+  if (p.bio.trim().length >= 50) score += 20;
+  else if (p.bio.trim().length > 0) score += 10;
+  if (p.skills.length >= 3) score += 20;
+  else if (p.skills.length > 0) score += 10;
+  if (p.availability) score += 10;
+  return Math.min(100, score);
+}
+
+export function SettingsClient({
+  userId,
+  email,
+  initialProfile,
+  initialCompletion,
+}: Props) {
   const router = useRouter();
   const [profile, setProfile] = useState<ProfileData>(initialProfile);
   const [skillInput, setSkillInput] = useState("");
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+
+  const completion = useMemo(() => computeCompletion(profile), [profile]);
 
   function update<K extends keyof ProfileData>(key: K, value: ProfileData[K]) {
     setProfile((prev) => ({ ...prev, [key]: value }));
@@ -73,6 +95,7 @@ export function SettingsClient({ userId, email, initialProfile }: Props) {
     setMessage(null);
 
     const supabase = createClient();
+    const profile_completion = computeCompletion(profile);
 
     const { error } = await supabase.from("profiles").upsert({
       id: userId,
@@ -85,6 +108,7 @@ export function SettingsClient({ userId, email, initialProfile }: Props) {
       skills: profile.skills,
       availability: profile.availability,
       role: profile.role,
+      profile_completion,
       updated_at: new Date().toISOString(),
     });
 
@@ -103,9 +127,23 @@ export function SettingsClient({ userId, email, initialProfile }: Props) {
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">Settings</h1>
-        <p className="mt-1 text-gray-500">Manage your profile and account preferences.</p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Settings</h1>
+          <p className="mt-1 text-gray-500">Manage your profile and account preferences.</p>
+        </div>
+        <div className="text-right">
+          <p className="text-xs font-medium text-gray-500">Profile completeness</p>
+          <div className="mt-1 flex items-center gap-2">
+            <div className="h-2 w-24 overflow-hidden rounded-full bg-gray-100">
+              <div
+                className="h-full rounded-full bg-brand transition-all"
+                style={{ width: `${completion}%` }}
+              />
+            </div>
+            <span className="text-sm font-bold text-brand">{completion}%</span>
+          </div>
+        </div>
       </div>
 
       <form onSubmit={handleSave} className="space-y-6">
@@ -225,6 +263,9 @@ export function SettingsClient({ userId, email, initialProfile }: Props) {
                 className="mt-1.5 block w-full rounded-lg border border-gray-200 px-3.5 py-2.5 text-sm outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20"
                 placeholder="Tell clients about your experience, strengths, and the kind of work you do best..."
               />
+              <p className="mt-1 text-xs text-gray-400">
+                {profile.bio.length} characters (50+ recommended)
+              </p>
             </div>
 
             <div className="flex items-center justify-between">
@@ -254,7 +295,7 @@ export function SettingsClient({ userId, email, initialProfile }: Props) {
         <section className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
           <h2 className="text-lg font-semibold text-gray-900">Skills</h2>
           <p className="mt-1 text-sm text-gray-500">
-            Add skills so our matching engine can recommend the right jobs.
+            Add at least 3 skills so matching works well.
           </p>
 
           <div className="mt-3 flex flex-wrap gap-2">
