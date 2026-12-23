@@ -14,7 +14,7 @@ interface ProfileData {
   currency: string;
   bio: string;
   skills: string[];
-  is_available: boolean;
+  availability: string; // 'available' | 'busy' | 'unavailable'
   role: string;
 }
 
@@ -83,7 +83,7 @@ export function SettingsClient({ userId, email, initialProfile }: Props) {
       currency: profile.currency,
       bio: profile.bio,
       skills: profile.skills,
-      is_available: profile.is_available,
+      availability: profile.availability,
       role: profile.role,
       updated_at: new Date().toISOString(),
     });
@@ -98,6 +98,8 @@ export function SettingsClient({ userId, email, initialProfile }: Props) {
     setSaving(false);
     router.refresh();
   }
+
+  const isAvailable = profile.availability === "available";
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -119,7 +121,6 @@ export function SettingsClient({ userId, email, initialProfile }: Props) {
           </div>
         )}
 
-        {/* Account */}
         <section className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
           <h2 className="text-lg font-semibold text-gray-900">Account</h2>
           <div className="mt-4 space-y-4">
@@ -154,7 +155,6 @@ export function SettingsClient({ userId, email, initialProfile }: Props) {
           </div>
         </section>
 
-        {/* Profile */}
         <section className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
           <h2 className="text-lg font-semibold text-gray-900">Profile</h2>
           <div className="mt-4 space-y-4">
@@ -234,14 +234,16 @@ export function SettingsClient({ userId, email, initialProfile }: Props) {
               </div>
               <button
                 type="button"
-                onClick={() => update("is_available", !profile.is_available)}
+                onClick={() =>
+                  update("availability", isAvailable ? "unavailable" : "available")
+                }
                 className={`relative h-6 w-11 rounded-full transition ${
-                  profile.is_available ? "bg-brand" : "bg-gray-200"
+                  isAvailable ? "bg-brand" : "bg-gray-200"
                 }`}
               >
                 <span
                   className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition ${
-                    profile.is_available ? "translate-x-5" : ""
+                    isAvailable ? "translate-x-5" : ""
                   }`}
                 />
               </button>
@@ -249,7 +251,6 @@ export function SettingsClient({ userId, email, initialProfile }: Props) {
           </div>
         </section>
 
-        {/* Skills */}
         <section className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
           <h2 className="text-lg font-semibold text-gray-900">Skills</h2>
           <p className="mt-1 text-sm text-gray-500">

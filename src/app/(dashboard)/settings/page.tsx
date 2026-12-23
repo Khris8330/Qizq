@@ -26,11 +26,11 @@ export default async function SettingsPage() {
         full_name: profile?.full_name || "",
         headline: profile?.headline || "",
         location: profile?.location || "",
-        hourly_rate: profile?.hourly_rate ?? 25,
+        hourly_rate: Number(profile?.hourly_rate) || 25,
         currency: profile?.currency || "USD",
         bio: profile?.bio || "",
         skills: profile?.skills || [],
-        is_available: profile?.is_available ?? true,
+        availability: profile?.availability || "available",
         role: profile?.role || "freelancer",
       }}
     />
