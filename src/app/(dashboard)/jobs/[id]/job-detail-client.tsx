@@ -14,6 +14,7 @@ import {
   Check,
   X,
   Bookmark,
+  Pencil,
 } from "lucide-react";
 
 interface Job {
@@ -59,7 +60,6 @@ export function JobDetailClient({
   job,
   isOwner,
   proposals: initialProposals,
-  currentUserId,
 }: {
   job: Job;
   isOwner: boolean;
@@ -67,7 +67,7 @@ export function JobDetailClient({
   currentUserId: string | null;
 }) {
   const router = useRouter();
-  const symbol = job.currency === "NGN" ? "₦" : "$";
+  const symbol = job.currency === "NGN" ? "\u20a6" : "$";
   const [proposals, setProposals] = useState(initialProposals);
   const [acting, setActing] = useState<string | null>(null);
 
@@ -92,7 +92,6 @@ export function JobDetailClient({
       return;
     }
 
-    // Hire flow: create contract + mark job in_progress
     if (status === "accepted") {
       await supabase.from("contracts").insert({
         job_id: job.id,
@@ -113,7 +112,6 @@ export function JobDetailClient({
         .update({ status: "in_progress", updated_at: new Date().toISOString() })
         .eq("id", job.id);
 
-      // Reject other pending proposals on this job
       await supabase
         .from("proposals")
         .update({ status: "rejected" })
@@ -205,7 +203,7 @@ export function JobDetailClient({
             <p className="text-xs text-gray-500">Budget</p>
             <p className="mt-0.5 font-semibold text-gray-900">
               {symbol}
-              {job.budget_min.toLocaleString()} – {symbol}
+              {job.budget_min.toLocaleString()} \u2013 {symbol}
               {job.budget_max.toLocaleString()}
               {job.budget_type === "hourly" ? "/hr" : ""}
             </p>
@@ -237,7 +235,15 @@ export function JobDetailClient({
         )}
 
         {isOwner && (
-          <p className="mt-4 text-sm text-brand">You posted this job</p>
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            <p className="text-sm text-brand">You posted this job</p>
+            <Button variant="outline" size="sm" asChild>
+              <Link href={`/jobs/${job.id}/edit`}>
+                <Pencil className="h-3.5 w-3.5" />
+                Edit job
+              </Link>
+            </Button>
+          </div>
         )}
       </div>
 
@@ -264,7 +270,6 @@ export function JobDetailClient({
         </section>
       )}
 
-      {/* Client view: manage proposals */}
       {isOwner && (
         <section className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
           <h2 className="text-lg font-semibold text-gray-900">
@@ -276,12 +281,9 @@ export function JobDetailClient({
           ) : (
             <div className="mt-4 space-y-4">
               {proposals.map((p) => {
-                const pSymbol = p.currency === "NGN" ? "₦" : "$";
+                const pSymbol = p.currency === "NGN" ? "\u20a6" : "$";
                 return (
-                  <div
-                    key={p.id}
-                    className="rounded-lg border border-gray-100 p-4"
-                  >
+                  <div key={p.id} className="rounded-lg border border-gray-100 p-4">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
                         <Link
@@ -298,9 +300,7 @@ export function JobDetailClient({
                             {pSymbol}
                             {Number(p.bid_amount).toLocaleString()}
                           </span>
-                          {p.delivery_days && (
-                            <span>{p.delivery_days} days</span>
-                          )}
+                          {p.delivery_days && <span>{p.delivery_days} days</span>}
                           {p.profiles?.average_rating ? (
                             <span className="inline-flex items-center gap-0.5">
                               <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
@@ -319,9 +319,7 @@ export function JobDetailClient({
                     </div>
 
                     {p.cover_letter && (
-                      <p className="mt-3 text-sm text-gray-600 line-clamp-4">
-                        {p.cover_letter}
-                      </p>
+                      <p className="mt-3 line-clamp-4 text-sm text-gray-600">{p.cover_letter}</p>
                     )}
 
                     {(p.status === "pending" || p.status === "shortlisted") && (
@@ -383,9 +381,7 @@ export function JobDetailClient({
                           Reject
                         </Button>
                         <Button size="sm" variant="ghost" asChild>
-                          <Link href={`/messages?with=${p.freelancer_id}`}>
-                            Message
-                          </Link>
+                          <Link href={`/messages?with=${p.freelancer_id}`}>Message</Link>
                         </Button>
                       </div>
                     )}
