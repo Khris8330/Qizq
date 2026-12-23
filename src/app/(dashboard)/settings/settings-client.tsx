@@ -1,0 +1,322 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Loader2, Plus, X } from "lucide-react";
+
+interface ProfileData {
+  full_name: string;
+  headline: string;
+  location: string;
+  hourly_rate: number;
+  currency: string;
+  bio: string;
+  skills: string[];
+  is_available: boolean;
+  role: string;
+}
+
+interface Props {
+  userId: string;
+  email: string;
+  initialProfile: ProfileData;
+}
+
+const skillSuggestions = [
+  "UI/UX Design",
+  "Figma",
+  "Webflow",
+  "React",
+  "Next.js",
+  "TypeScript",
+  "Tailwind CSS",
+  "Node.js",
+  "Python",
+  "Copywriting",
+  "SEO",
+  "Content Writing",
+  "Graphic Design",
+  "Motion Design",
+  "Product Design",
+];
+
+export function SettingsClient({ userId, email, initialProfile }: Props) {
+  const router = useRouter();
+  const [profile, setProfile] = useState<ProfileData>(initialProfile);
+  const [skillInput, setSkillInput] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+
+  function update<K extends keyof ProfileData>(key: K, value: ProfileData[K]) {
+    setProfile((prev) => ({ ...prev, [key]: value }));
+  }
+
+  function addSkill(skill: string) {
+    const trimmed = skill.trim();
+    if (!trimmed || profile.skills.includes(trimmed)) return;
+    update("skills", [...profile.skills, trimmed]);
+    setSkillInput("");
+  }
+
+  function removeSkill(skill: string) {
+    update(
+      "skills",
+      profile.skills.filter((s) => s !== skill)
+    );
+  }
+
+  async function handleSave(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setMessage(null);
+
+    const supabase = createClient();
+
+    const { error } = await supabase.from("profiles").upsert({
+      id: userId,
+      full_name: profile.full_name,
+      headline: profile.headline,
+      location: profile.location,
+      hourly_rate: profile.hourly_rate,
+      currency: profile.currency,
+      bio: profile.bio,
+      skills: profile.skills,
+      is_available: profile.is_available,
+      role: profile.role,
+      updated_at: new Date().toISOString(),
+    });
+
+    if (error) {
+      setMessage({ type: "error", text: error.message });
+      setSaving(false);
+      return;
+    }
+
+    setMessage({ type: "success", text: "Profile saved successfully." });
+    setSaving(false);
+    router.refresh();
+  }
+
+  return (
+    <div className="mx-auto max-w-2xl space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-gray-900">Settings</h1>
+        <p className="mt-1 text-gray-500">Manage your profile and account preferences.</p>
+      </div>
+
+      <form onSubmit={handleSave} className="space-y-6">
+        {message && (
+          <div
+            className={`rounded-lg px-4 py-3 text-sm ${
+              message.type === "success"
+                ? "bg-emerald-50 text-emerald-700"
+                : "bg-red-50 text-red-600"
+            }`}
+          >
+            {message.text}
+          </div>
+        )}
+
+        {/* Account */}
+        <section className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
+          <h2 className="text-lg font-semibold text-gray-900">Account</h2>
+          <div className="mt-4 space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700">Email</label>
+              <input
+                type="email"
+                value={email}
+                disabled
+                className="mt-1.5 block w-full rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-gray-500"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700">I am a</label>
+              <div className="mt-2 grid grid-cols-2 gap-3">
+                {(["freelancer", "client"] as const).map((role) => (
+                  <button
+                    key={role}
+                    type="button"
+                    onClick={() => update("role", role)}
+                    className={`rounded-lg border px-4 py-2.5 text-sm font-medium capitalize transition ${
+                      profile.role === role
+                        ? "border-brand bg-brand/5 text-brand"
+                        : "border-gray-200 text-gray-600 hover:border-gray-300"
+                    }`}
+                  >
+                    {role}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Profile */}
+        <section className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
+          <h2 className="text-lg font-semibold text-gray-900">Profile</h2>
+          <div className="mt-4 space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700">Full name</label>
+              <input
+                type="text"
+                required
+                value={profile.full_name}
+                onChange={(e) => update("full_name", e.target.value)}
+                className="mt-1.5 block w-full rounded-lg border border-gray-200 px-3.5 py-2.5 text-sm outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20"
+                placeholder="Sara Aziz"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700">Professional headline</label>
+              <input
+                type="text"
+                value={profile.headline}
+                onChange={(e) => update("headline", e.target.value)}
+                className="mt-1.5 block w-full rounded-lg border border-gray-200 px-3.5 py-2.5 text-sm outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20"
+                placeholder="UI/UX Designer & Webflow Developer"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700">Location</label>
+              <input
+                type="text"
+                value={profile.location}
+                onChange={(e) => update("location", e.target.value)}
+                className="mt-1.5 block w-full rounded-lg border border-gray-200 px-3.5 py-2.5 text-sm outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20"
+                placeholder="Lagos, Nigeria"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700">Hourly rate</label>
+                <input
+                  type="number"
+                  min={1}
+                  value={profile.hourly_rate}
+                  onChange={(e) => update("hourly_rate", Number(e.target.value))}
+                  className="mt-1.5 block w-full rounded-lg border border-gray-200 px-3.5 py-2.5 text-sm outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700">Currency</label>
+                <select
+                  value={profile.currency}
+                  onChange={(e) => update("currency", e.target.value)}
+                  className="mt-1.5 block w-full rounded-lg border border-gray-200 px-3.5 py-2.5 text-sm outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20"
+                >
+                  <option value="USD">USD ($)</option>
+                  <option value="NGN">NGN (₦)</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700">About</label>
+              <textarea
+                rows={5}
+                value={profile.bio}
+                onChange={(e) => update("bio", e.target.value)}
+                className="mt-1.5 block w-full rounded-lg border border-gray-200 px-3.5 py-2.5 text-sm outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20"
+                placeholder="Tell clients about your experience, strengths, and the kind of work you do best..."
+              />
+            </div>
+
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-gray-700">Available for work</p>
+                <p className="text-xs text-gray-500">Show clients you are open to new projects</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => update("is_available", !profile.is_available)}
+                className={`relative h-6 w-11 rounded-full transition ${
+                  profile.is_available ? "bg-brand" : "bg-gray-200"
+                }`}
+              >
+                <span
+                  className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition ${
+                    profile.is_available ? "translate-x-5" : ""
+                  }`}
+                />
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* Skills */}
+        <section className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
+          <h2 className="text-lg font-semibold text-gray-900">Skills</h2>
+          <p className="mt-1 text-sm text-gray-500">
+            Add skills so our matching engine can recommend the right jobs.
+          </p>
+
+          <div className="mt-3 flex flex-wrap gap-2">
+            {profile.skills.map((skill) => (
+              <span
+                key={skill}
+                className="inline-flex items-center gap-1 rounded-full border border-brand/20 bg-brand/5 px-3 py-1 text-xs font-medium text-brand"
+              >
+                {skill}
+                <button type="button" onClick={() => removeSkill(skill)} className="hover:text-brand-hover">
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            ))}
+          </div>
+
+          <div className="mt-3 flex gap-2">
+            <input
+              type="text"
+              value={skillInput}
+              onChange={(e) => setSkillInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addSkill(skillInput);
+                }
+              }}
+              className="flex-1 rounded-lg border border-gray-200 px-3.5 py-2 text-sm outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20"
+              placeholder="Type a skill and press Enter"
+            />
+            <Button type="button" variant="outline" size="sm" onClick={() => addSkill(skillInput)}>
+              <Plus className="h-4 w-4" />
+              Add
+            </Button>
+          </div>
+
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {skillSuggestions
+              .filter((s) => !profile.skills.includes(s))
+              .slice(0, 8)
+              .map((skill) => (
+                <button
+                  key={skill}
+                  type="button"
+                  onClick={() => addSkill(skill)}
+                  className="rounded-full bg-gray-100 px-2.5 py-1 text-xs text-gray-600 transition hover:bg-brand/10 hover:text-brand"
+                >
+                  + {skill}
+                </button>
+              ))}
+          </div>
+        </section>
+
+        <div className="flex justify-end gap-3">
+          <Button type="button" variant="outline" onClick={() => router.push("/profile")}>
+            View public profile
+          </Button>
+          <Button type="submit" disabled={saving}>
+            {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+            Save changes
+          </Button>
+        </div>
+      </form>
+    </div>
+  );
+}
