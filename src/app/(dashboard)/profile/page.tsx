@@ -2,7 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { ProfileClient } from "./profile-client";
 
-export default async function ProfilePage() {
+export default async function OwnProfilePage() {
   const supabase = await createClient();
   const {
     data: { user },
@@ -18,33 +18,25 @@ export default async function ProfilePage() {
     .eq("id", user.id)
     .single();
 
-  // Fallback mock data while profile is incomplete
   const displayProfile = {
-    full_name: profile?.full_name || "Sara Aziz",
-    headline: profile?.headline || "UI/UX Designer & Webflow Developer",
-    location: profile?.location || "Lagos, Nigeria",
-    hourly_rate: profile?.hourly_rate || 65,
+    full_name: profile?.full_name || "User",
+    headline: profile?.headline || "Freelancer",
+    location: profile?.location || "",
+    hourly_rate: Number(profile?.hourly_rate) || 0,
     currency: profile?.currency || "USD",
     bio:
       profile?.bio ||
-      "Passionate UI/UX designer with 6+ years of experience creating clean, user-centered digital products. I specialize in SaaS dashboards, landing pages, and design systems. I work closely with clients to turn complex requirements into simple, beautiful interfaces.",
-    skills: profile?.skills || [
-      "UI/UX Design",
-      "Figma",
-      "Webflow",
-      "Prototyping",
-      "Design Systems",
-      "User Research",
-      "Responsive Design",
-      "Framer",
-    ],
-    is_top_rated: profile?.is_top_rated ?? true,
-    is_available: profile?.is_available ?? true,
-    response_time: profile?.response_time || "1 hour",
-    response_rate: profile?.response_rate || 98,
-    rating: profile?.rating || 5.0,
-    reviews_count: profile?.reviews_count || 47,
-    jobs_completed: profile?.jobs_completed || 128,
+      "Complete your profile in Settings so clients can learn more about you.",
+    skills: profile?.skills || [],
+    is_top_rated: profile?.is_top_rated ?? false,
+    is_available: profile?.availability === "available",
+    response_time: profile?.response_time_hours
+      ? `${profile.response_time_hours} hours`
+      : "—",
+    response_rate: 98,
+    rating: Number(profile?.average_rating) || 0,
+    reviews_count: 0,
+    jobs_completed: profile?.jobs_completed || 0,
     avatar_url: profile?.avatar_url || null,
   };
 
