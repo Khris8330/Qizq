@@ -2,111 +2,16 @@ import { createClient } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
 import { JobDetailClient } from "./job-detail-client";
 
-// Mock jobs keyed by id — will be replaced by Supabase query
-const mockJobs: Record<string, {
-  id: string;
-  title: string;
-  client_name: string;
-  client_rating: number;
-  client_jobs: number;
-  is_verified: boolean;
-  budget_min: number;
-  budget_max: number;
-  budget_type: "fixed" | "hourly";
-  currency: string;
-  description: string;
-  skills: string[];
-  posted_at: string;
-  avg_bid: number;
-  match_score: number;
-  experience_level: string;
-  proposals_count: number;
-  duration: string;
-}> = {
-  "1": {
-    id: "1",
-    title: "UI/UX Design for SaaS Dashboard",
-    client_name: "Ahmed Khan",
-    client_rating: 4.9,
-    client_jobs: 128,
-    is_verified: true,
-    budget_min: 800,
-    budget_max: 1500,
-    budget_type: "fixed",
-    currency: "USD",
-    description: `We are building a modern analytics SaaS product and need a clean, professional dashboard design.
-
-**What we need:**
-- High-fidelity UI designs for the main dashboard and 4–5 key screens
-- Responsive layouts (desktop + tablet priority)
-- Clear data visualization components (charts, tables, KPI cards)
-- A simple design system / component library in Figma
-
-**Ideal candidate:**
-- Strong portfolio of SaaS or analytics products
-- Excellent visual hierarchy and typography skills
-- Experience with design systems
-- Comfortable iterating based on feedback
-
-Please include relevant portfolio pieces in your proposal and a short note on your approach.`,
-    skills: ["UI/UX Design", "Figma", "SaaS", "Dashboard Design", "Design Systems"],
-    posted_at: "2 hours ago",
-    avg_bid: 45,
-    match_score: 92,
-    experience_level: "Intermediate",
-    proposals_count: 14,
-    duration: "2–4 weeks",
-  },
-  "2": {
-    id: "2",
-    title: "Frontend Development with React",
-    client_name: "Sarah Mitchell",
-    client_rating: 4.8,
-    client_jobs: 96,
-    is_verified: true,
-    budget_min: 600,
-    budget_max: 1200,
-    budget_type: "fixed",
-    currency: "USD",
-    description: `We need a skilled React developer to implement several frontend features for our web application.
-
-**Scope:**
-- Build responsive pages from existing Figma designs
-- Integrate with our REST API
-- Ensure accessibility and performance best practices
-
-Looking for someone who writes clean, maintainable code and communicates well.`,
-    skills: ["React", "JavaScript", "Tailwind CSS", "API Integration"],
-    posted_at: "4 hours ago",
-    avg_bid: 35,
-    match_score: 89,
-    experience_level: "Intermediate",
-    proposals_count: 22,
-    duration: "1–2 weeks",
-  },
-  "3": {
-    id: "3",
-    title: "Data Visualization Dashboard Expert",
-    client_name: "James Lee",
-    client_rating: 4.9,
-    client_jobs: 75,
-    is_verified: true,
-    budget_min: 500,
-    budget_max: 1000,
-    budget_type: "fixed",
-    currency: "USD",
-    description: `Create interactive data visualizations and dashboards with intuitive charts and filtering capabilities.
-
-Experience with Chart.js, D3, or similar libraries preferred.`,
-    skills: ["Data Visualization", "Chart.js", "D3.js", "Analytics"],
-    posted_at: "6 hours ago",
-    avg_bid: 40,
-    match_score: 85,
-    experience_level: "Expert",
-    proposals_count: 9,
-    duration: "2–3 weeks",
-  },
-};
+function timeAgo(iso: string | null) {
+  if (!iso) return "Recently";
+  const diff = Date.now() - new Date(iso).getTime();
+  const mins = Math.floor(diff / 60000);
+  if (mins < 60) return `${mins || 1} min ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
+  const days = Math.floor(hours / 24);
+  return `${days} day${days === 1 ? "" : "s"} ago`;
+}
 
 export default async function JobDetailPage({
   params,
@@ -114,14 +19,129 @@ export default async function JobDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const job = mockJobs[id];
+  const supabase = await createClient();
 
-  if (!job) {
-    // Later: fetch from Supabase
-    // const supabase = await createClient();
-    // const { data: job } = await supabase.from("jobs").select(...).eq("id", id).single();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const { data: j } = await supabase
+    .from("jobs")
+    .select(
+      `
+      id,
+      title,
+      description,
+      budget_min,
+      budget_max,
+      budget_type,
+      currency,
+      skills_required,
+      experience_level,
+      duration,
+      proposals_count,
+      published_at,
+      created_at,
+      status,
+      client_id,
+      profiles:client_id (
+        full_name,
+        average_rating,
+        jobs_completed,
+        is_verified
+      )
+    `
+    )
+    .eq("id", id)
+    .single();
+
+  if (!j) {
     notFound();
   }
 
-  return <JobDetailClient job={job} />;
+  const { data: profile } = user
+    ? await supabase.from("profiles").select("skills").eq("id", user.id).single()
+    : { data: null };
+
+  const userSkills: string[] = profile?.skills || [];
+  const skills = j.skills_required || [];
+  let match = 50;
+  if (userSkills.length && skills.length) {
+    const overlap = skills.filter((s: string) =>
+      userSkills.some((us) => us.toLowerCase() === s.toLowerCase())
+    ).length;
+    match = Math.min(99, Math.round(40 + (overlap / skills.length) * 60));
+  }
+
+  // Check if current user is the client (to show proposals management)
+  const isOwner = user?.id === j.client_id;
+
+  let proposals: {
+    id: string;
+    bid_amount: number;
+    currency: string;
+    delivery_days: number | null;
+    cover_letter: string | null;
+    status: string;
+    created_at: string;
+    freelancer_id: string;
+    profiles: { full_name: string | null; headline: string | null; average_rating: number | null } | null;
+  }[] = [];
+
+  if (isOwner) {
+    const { data: props } = await supabase
+      .from("proposals")
+      .select(
+        `
+        id,
+        bid_amount,
+        currency,
+        delivery_days,
+        cover_letter,
+        status,
+        created_at,
+        freelancer_id,
+        profiles:freelancer_id (
+          full_name,
+          headline,
+          average_rating
+        )
+      `
+      )
+      .eq("job_id", id)
+      .order("created_at", { ascending: false });
+    proposals = props || [];
+  }
+
+  const job = {
+    id: j.id,
+    title: j.title,
+    client_name: j.profiles?.full_name || "Client",
+    client_rating: Number(j.profiles?.average_rating) || 0,
+    client_jobs: j.profiles?.jobs_completed || 0,
+    is_verified: j.profiles?.is_verified || false,
+    budget_min: Number(j.budget_min) || 0,
+    budget_max: Number(j.budget_max) || 0,
+    budget_type: (j.budget_type === "hourly" ? "hourly" : "fixed") as "fixed" | "hourly",
+    currency: j.currency || "USD",
+    description: j.description,
+    skills,
+    posted_at: timeAgo(j.published_at || j.created_at),
+    avg_bid: 0,
+    match_score: match,
+    experience_level: j.experience_level || "—",
+    proposals_count: j.proposals_count || proposals.length,
+    duration: j.duration || "—",
+    client_id: j.client_id,
+    status: j.status,
+  };
+
+  return (
+    <JobDetailClient
+      job={job}
+      isOwner={isOwner}
+      proposals={proposals}
+      currentUserId={user?.id || null}
+    />
+  );
 }
