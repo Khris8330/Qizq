@@ -47,7 +47,7 @@ function LoginForm() {
 
       <h2 className="text-2xl font-bold text-gray-900">Log in to your account</h2>
       <p className="mt-2 text-sm text-gray-500">
-        Don't have an account?{" "}
+        Don&apos;t have an account?{" "}
         <Link href="/signup" className="font-medium text-brand hover:underline">
           Sign up
         </Link>
@@ -76,9 +76,17 @@ function LoginForm() {
         </div>
 
         <div>
-          <label htmlFor="password" className="block text-sm font-medium text-gray-700">
-            Password
-          </label>
+          <div className="flex items-center justify-between">
+            <label htmlFor="password" className="block text-sm font-medium text-gray-700">
+              Password
+            </label>
+            <Link
+              href="/forgot-password"
+              className="text-xs font-medium text-brand hover:underline"
+            >
+              Forgot password?
+            </Link>
+          </div>
           <input
             id="password"
             type="password"
@@ -102,13 +110,10 @@ function LoginForm() {
 export default function LoginPage() {
   return (
     <div className="flex min-h-screen">
-      {/* Left panel */}
       <div className="hidden w-1/2 bg-brand lg:flex lg:flex-col lg:justify-between lg:p-12">
         <Logo variant="full-white" size="lg" />
         <div>
-          <h1 className="text-3xl font-bold text-white">
-            Welcome back to Qizq
-          </h1>
+          <h1 className="text-3xl font-bold text-white">Welcome back to Qizq</h1>
           <p className="mt-3 text-brand-soft">
             Intelligent matching for freelancers and clients.
           </p>
@@ -118,9 +123,14 @@ export default function LoginPage() {
         </p>
       </div>
 
-      {/* Right panel */}
       <div className="flex w-full flex-col justify-center px-6 py-12 lg:w-1/2 lg:px-16">
-        <Suspense fallback={<div className="mx-auto w-full max-w-md text-center text-sm text-gray-500">Loading...</div>}>
+        <Suspense
+          fallback={
+            <div className="mx-auto w-full max-w-md text-center text-sm text-gray-500">
+              Loading...
+            </div>
+          }
+        >
           <LoginForm />
         </Suspense>
       </div>
