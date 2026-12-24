@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { SettingsClient } from "./settings-client";
 import { PortfolioSection } from "./portfolio-section";
+import { PayoutSection } from "@/components/settings/payout-section";
 
 export default async function SettingsPage() {
   const supabase = await createClient();
@@ -42,6 +43,14 @@ export default async function SettingsPage() {
           skills: profile?.skills || [],
           availability: profile?.availability || "available",
           role: profile?.role || "freelancer",
+        }}
+      />
+      <PayoutSection
+        initial={{
+          bank_code: profile?.bank_code || null,
+          bank_name: profile?.bank_name || null,
+          account_number: profile?.account_number || null,
+          account_name: profile?.account_name || null,
         }}
       />
       <PortfolioSection userId={user.id} initialItems={portfolio || []} />
