@@ -32,6 +32,7 @@ const statusColor: Record<string, string> = {
 
 const paymentLabel: Record<string, string> = {
   unpaid: "Unpaid",
+  pending: "Unpaid",
   escrowed: "In escrow",
   released: "Released",
   refunded: "Refunded",
@@ -53,27 +54,22 @@ export function ContractsClient({
   async function handlePay(contractId: string) {
     setPayingId(contractId);
     setError(null);
-
     try {
       const res = await fetch("/api/paystack/initialize", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ contractId }),
       });
-
       const data = await res.json();
-
       if (!res.ok) {
         setError(data.error || "Could not start payment");
         setPayingId(null);
         return;
       }
-
       if (data.authorization_url) {
         window.location.href = data.authorization_url;
         return;
       }
-
       setError("No payment URL returned");
       setPayingId(null);
     } catch {
@@ -95,7 +91,7 @@ export function ContractsClient({
 
       {paymentResult === "success" && (
         <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-          Payment successful. Funds are now held in escrow for this contract.
+          Payment successful. Funds are now held in escrow.
         </div>
       )}
       {paymentResult === "failed" && (
@@ -131,8 +127,7 @@ export function ContractsClient({
               statusColor[c.status || ""] || "bg-gray-100 text-gray-600";
             const payStatus = c.payment_status || "unpaid";
             const canPay =
-              isClient &&
-              (payStatus === "unpaid" || payStatus === "pending");
+              isClient && (payStatus === "unpaid" || payStatus === "pending");
 
             return (
               <div
@@ -142,7 +137,7 @@ export function ContractsClient({
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     <Link
-                      href={c.job_id ? `/jobs/${c.job_id}` : "#"}
+                      href={`/contracts/${c.id}`}
                       className="text-base font-semibold text-gray-900 hover:text-brand"
                     >
                       {c.title}
@@ -170,6 +165,10 @@ export function ContractsClient({
                       {c.status}
                     </span>
 
+                    <Button size="sm" variant="outline" asChild>
+                      <Link href={`/contracts/${c.id}`}>Open</Link>
+                    </Button>
+
                     {canPay && (
                       <Button
                         size="sm"
@@ -185,18 +184,6 @@ export function ContractsClient({
                           `Pay ${symbol}${Number(c.amount).toLocaleString()}`
                         )}
                       </Button>
-                    )}
-
-                    {isClient && payStatus === "escrowed" && (
-                      <span className="text-xs font-medium text-emerald-600">
-                        Funds in escrow
-                      </span>
-                    )}
-
-                    {!isClient && payStatus === "escrowed" && (
-                      <span className="text-xs font-medium text-emerald-600">
-                        Client funded · in escrow
-                      </span>
                     )}
                   </div>
                 </div>

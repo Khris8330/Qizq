@@ -67,7 +67,7 @@ export function JobDetailClient({
   currentUserId: string | null;
 }) {
   const router = useRouter();
-  const symbol = job.currency === "NGN" ? "\u20a6" : "$";
+  const symbol = job.currency === "NGN" ? "₦" : "$";
   const [proposals, setProposals] = useState(initialProposals);
   const [acting, setActing] = useState<string | null>(null);
 
@@ -93,19 +93,31 @@ export function JobDetailClient({
     }
 
     if (status === "accepted") {
-      await supabase.from("contracts").insert({
-        job_id: job.id,
-        client_id: job.client_id,
-        freelancer_id: freelancerId,
-        proposal_id: proposalId,
-        title: job.title,
-        description: job.description.slice(0, 500),
-        amount: bidAmount,
-        currency,
-        status: "active",
-        payment_status: "pending",
-        start_date: new Date().toISOString().slice(0, 10),
-      });
+      const { data: contract, error: cErr } = await supabase
+        .from("contracts")
+        .insert({
+          job_id: job.id,
+          client_id: job.client_id,
+          freelancer_id: freelancerId,
+          proposal_id: proposalId,
+          title: job.title,
+          description: job.description.slice(0, 500),
+          amount: bidAmount,
+          currency,
+          status: "pending",
+          payment_status: "unpaid",
+          criteria_status: "draft",
+          platform_fee_percent: 10,
+          start_date: new Date().toISOString().slice(0, 10),
+        })
+        .select("id")
+        .single();
+
+      if (cErr) {
+        alert(cErr.message);
+        setActing(null);
+        return;
+      }
 
       await supabase
         .from("jobs")
@@ -118,6 +130,12 @@ export function JobDetailClient({
         .eq("job_id", job.id)
         .neq("id", proposalId)
         .eq("status", "pending");
+
+      setActing(null);
+      if (contract?.id) {
+        router.push(`/contracts/${contract.id}`);
+        return;
+      }
     }
 
     setProposals((prev) =>
@@ -203,7 +221,7 @@ export function JobDetailClient({
             <p className="text-xs text-gray-500">Budget</p>
             <p className="mt-0.5 font-semibold text-gray-900">
               {symbol}
-              {job.budget_min.toLocaleString()} \u2013 {symbol}
+              {job.budget_min.toLocaleString()} – {symbol}
               {job.budget_max.toLocaleString()}
               {job.budget_type === "hourly" ? "/hr" : ""}
             </p>
@@ -281,7 +299,7 @@ export function JobDetailClient({
           ) : (
             <div className="mt-4 space-y-4">
               {proposals.map((p) => {
-                const pSymbol = p.currency === "NGN" ? "\u20a6" : "$";
+                const pSymbol = p.currency === "NGN" ? "₦" : "$";
                 return (
                   <div key={p.id} className="rounded-lg border border-gray-100 p-4">
                     <div className="flex flex-wrap items-start justify-between gap-3">
@@ -310,9 +328,10 @@ export function JobDetailClient({
                         </div>
                       </div>
                       <span
-                        className={`rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${
-                          statusColor[p.status] || "bg-gray-100 text-gray-600"
-                        }`}
+                        className={
+                          "rounded-full px-2.5 py-1 text-xs font-semibold capitalize " +
+                          (statusColor[p.status] || "bg-gray-100 text-gray-600")
+                        }
                       >
                         {p.status}
                       </span>
