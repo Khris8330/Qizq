@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { OAuthButtons } from "@/components/auth/oauth-buttons";
-import { Eye, EyeOff, Loader2 } from "lucide-react";
+import { Eye, EyeOff, Loader2, Mail } from "lucide-react";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -21,6 +21,7 @@ export default function SignupPage() {
   const [role, setRole] = useState<"freelancer" | "client">("freelancer");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [needsEmailConfirm, setNeedsEmailConfirm] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -39,11 +40,14 @@ export default function SignupPage() {
     setLoading(true);
 
     const supabase = createClient();
+    const origin =
+      typeof window !== "undefined" ? window.location.origin : "";
 
     const { data, error: signUpError } = await supabase.auth.signUp({
       email,
       password,
       options: {
+        emailRedirectTo: `${origin}/auth/callback?next=/dashboard`,
         data: {
           full_name: fullName,
           role,
@@ -65,8 +69,40 @@ export default function SignupPage() {
       });
     }
 
+    // Email confirmation enabled → no session until user clicks the link
+    if (!data.session) {
+      setNeedsEmailConfirm(true);
+      setLoading(false);
+      return;
+    }
+
     router.push("/dashboard");
     router.refresh();
+  }
+
+  if (needsEmailConfirm) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center px-6">
+        <div className="mx-auto w-full max-w-md text-center">
+          <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-full bg-brand/10">
+            <Mail className="h-7 w-7 text-brand" />
+          </div>
+          <h2 className="text-2xl font-bold text-gray-900">Check your email</h2>
+          <p className="mt-3 text-sm text-gray-600">
+            We created your account. Confirm your email to sign in — look for a
+            message sent to{" "}
+            <span className="font-medium text-gray-900">{email}</span>.
+          </p>
+          <p className="mt-2 text-xs text-gray-400">
+            Check spam if you don&apos;t see it. After confirming, come back and
+            log in.
+          </p>
+          <Button asChild className="mt-8 w-full">
+            <Link href="/login">Go to log in</Link>
+          </Button>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -76,7 +112,8 @@ export default function SignupPage() {
         <div>
           <h1 className="text-3xl font-bold text-white">Join Qizq today</h1>
           <p className="mt-3 text-brand-soft">
-            Get matched with the right opportunities or talent using intelligent matching.
+            Get matched with the right opportunities or talent using intelligent
+            matching.
           </p>
         </div>
         <p className="text-sm text-brand-soft/70">
@@ -106,7 +143,9 @@ export default function SignupPage() {
             )}
 
             <div>
-              <label className="block text-sm font-medium text-gray-700">I want to</label>
+              <label className="block text-sm font-medium text-gray-700">
+                I want to
+              </label>
               <div className="mt-2 grid grid-cols-2 gap-3">
                 <button
                   type="button"
@@ -134,7 +173,10 @@ export default function SignupPage() {
             </div>
 
             <div>
-              <label htmlFor="fullName" className="block text-sm font-medium text-gray-700">
+              <label
+                htmlFor="fullName"
+                className="block text-sm font-medium text-gray-700"
+              >
                 Full name
               </label>
               <input
@@ -149,7 +191,10 @@ export default function SignupPage() {
             </div>
 
             <div>
-              <label htmlFor="email" className="block text-sm font-medium text-gray-700">
+              <label
+                htmlFor="email"
+                className="block text-sm font-medium text-gray-700"
+              >
                 Email
               </label>
               <input
@@ -164,7 +209,10 @@ export default function SignupPage() {
             </div>
 
             <div>
-              <label htmlFor="password" className="block text-sm font-medium text-gray-700">
+              <label
+                htmlFor="password"
+                className="block text-sm font-medium text-gray-700"
+              >
                 Password
               </label>
               <div className="relative mt-1.5">
