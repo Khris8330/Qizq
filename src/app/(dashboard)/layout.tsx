@@ -16,17 +16,70 @@ export default async function DashboardLayout({
     redirect("/login");
   }
 
-  const { data: profile } = await supabase
+  const meta = user.user_metadata || {};
+  const metaRole =
+    meta.role === "client" || meta.role === "freelancer"
+      ? meta.role
+      : null;
+  const metaName =
+    (typeof meta.full_name === "string" && meta.full_name) ||
+    (typeof meta.name === "string" && meta.name) ||
+    null;
+
+  let { data: profile } = await supabase
     .from("profiles")
     .select("full_name, headline, avatar_url, is_top_rated, role")
     .eq("id", user.id)
-    .single();
+    .maybeSingle();
 
-  const isClient = profile?.role === "client";
+  // Ensure a profile row exists and role/name are filled
+  if (!profile) {
+    const role = metaRole || "freelancer";
+    await supabase.from("profiles").upsert({
+      id: user.id,
+      full_name: metaName,
+      role,
+      updated_at: new Date().toISOString(),
+    });
+    const res = await supabase
+      .from("profiles")
+      .select("full_name, headline, avatar_url, is_top_rated, role")
+      .eq("id", user.id)
+      .maybeSingle();
+    profile = res.data;
+  } else if (
+    (metaRole && profile.role !== metaRole && !profile.role) ||
+    (!profile.full_name && metaName)
+  ) {
+    await supabase
+      .from("profiles")
+      .update({
+        role: profile.role || metaRole || "freelancer",
+        full_name: profile.full_name || metaName,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", user.id);
+    const res = await supabase
+      .from("profiles")
+      .select("full_name, headline, avatar_url, is_top_rated, role")
+      .eq("id", user.id)
+      .maybeSingle();
+    profile = res.data;
+  }
+
+  const sidebarUser = {
+    full_name: profile?.full_name || metaName,
+    headline: profile?.headline || null,
+    avatar_url: profile?.avatar_url || null,
+    is_top_rated: profile?.is_top_rated || null,
+    role: (profile?.role || metaRole || "freelancer") as string,
+  };
+
+  const isClient = sidebarUser.role === "client";
 
   return (
     <div className="flex h-screen overflow-hidden bg-gray-50">
-      <Sidebar user={profile} />
+      <Sidebar user={sidebarUser} />
       <div className="flex flex-1 flex-col overflow-hidden">
         <header className="flex h-16 items-center justify-between border-b border-gray-100 bg-white px-6">
           <div className="relative w-full max-w-md">

@@ -17,16 +17,29 @@ export default async function DashboardPage() {
     data: { user },
   } = await supabase.auth.getUser();
 
+  if (!user) {
+    return null;
+  }
+
+  const meta = user.user_metadata || {};
+  const metaRole =
+    meta.role === "client" || meta.role === "freelancer" ? meta.role : null;
+  const metaName =
+    (typeof meta.full_name === "string" && meta.full_name) ||
+    (typeof meta.name === "string" && meta.name) ||
+    null;
+
   const { data: profile } = await supabase
     .from("profiles")
     .select("full_name, total_earnings, jobs_completed, role")
-    .eq("id", user!.id)
-    .single();
+    .eq("id", user.id)
+    .maybeSingle();
 
-  const firstName = profile?.full_name?.split(" ")[0] || "there";
-  const isClient = profile?.role === "client";
+  const role = profile?.role || metaRole || "freelancer";
+  const isClient = role === "client";
+  const firstName =
+    (profile?.full_name || metaName || "there").split(" ")[0] || "there";
 
-  // Counts for client
   let openJobs = 0;
   let activeContracts = 0;
   let proposalsReceived = 0;
@@ -35,21 +48,21 @@ export default async function DashboardPage() {
     const { count: jobCount } = await supabase
       .from("jobs")
       .select("id", { count: "exact", head: true })
-      .eq("client_id", user!.id)
+      .eq("client_id", user.id)
       .eq("status", "open");
     openJobs = jobCount || 0;
 
     const { count: contractCount } = await supabase
       .from("contracts")
       .select("id", { count: "exact", head: true })
-      .eq("client_id", user!.id)
+      .eq("client_id", user.id)
       .in("status", ["pending", "active", "delivered"]);
     activeContracts = contractCount || 0;
 
     const { data: myJobs } = await supabase
       .from("jobs")
       .select("id")
-      .eq("client_id", user!.id);
+      .eq("client_id", user.id);
     const jobIds = (myJobs || []).map((j) => j.id);
     if (jobIds.length > 0) {
       const { count: propCount } = await supabase
@@ -63,7 +76,7 @@ export default async function DashboardPage() {
     const { count: contractCount } = await supabase
       .from("contracts")
       .select("id", { count: "exact", head: true })
-      .eq("freelancer_id", user!.id)
+      .eq("freelancer_id", user.id)
       .in("status", ["pending", "active", "delivered"]);
     activeContracts = contractCount || 0;
   }
