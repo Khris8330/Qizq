@@ -18,27 +18,73 @@ function LoginForm() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [needsConfirm, setNeedsConfirm] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setInfo(null);
+    setNeedsConfirm(false);
     setLoading(true);
 
     const supabase = createClient();
-    const { error } = await supabase.auth.signInWithPassword({
+    const { error: signInError } = await supabase.auth.signInWithPassword({
       email,
       password,
     });
 
-    if (error) {
-      setError(error.message);
+    if (signInError) {
+      const msg = signInError.message || "";
+      const unconfirmed =
+        /email not confirmed/i.test(msg) ||
+        /confirm your email/i.test(msg) ||
+        /not confirmed/i.test(msg);
+
+      if (unconfirmed) {
+        setNeedsConfirm(true);
+        setError(
+          "Your email is not confirmed yet. Check your inbox, or resend the confirmation email below."
+        );
+      } else {
+        setError(msg);
+      }
       setLoading(false);
       return;
     }
 
     router.push(redirect);
     router.refresh();
+  }
+
+  async function resendConfirmation() {
+    if (!email) {
+      setError("Enter your email above first.");
+      return;
+    }
+    setResending(true);
+    setError(null);
+    setInfo(null);
+    const supabase = createClient();
+    const origin =
+      typeof window !== "undefined" ? window.location.origin : "";
+    const { error: resendError } = await supabase.auth.resend({
+      type: "signup",
+      email,
+      options: {
+        emailRedirectTo: `${origin}/auth/callback?next=/dashboard`,
+      },
+    });
+    setResending(false);
+    if (resendError) {
+      setError(resendError.message);
+      return;
+    }
+    setInfo(
+      "Confirmation email sent. Check your inbox and spam folder, then try logging in again."
+    );
   }
 
   return (
@@ -59,6 +105,11 @@ function LoginForm() {
         {error && (
           <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-600">
             {error}
+          </div>
+        )}
+        {info && (
+          <div className="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+            {info}
           </div>
         )}
 
@@ -118,6 +169,19 @@ function LoginForm() {
           {loading && <Loader2 className="h-4 w-4 animate-spin" />}
           Log in
         </Button>
+
+        {needsConfirm && (
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full"
+            disabled={resending}
+            onClick={resendConfirmation}
+          >
+            {resending && <Loader2 className="h-4 w-4 animate-spin" />}
+            Resend confirmation email
+          </Button>
+        )}
       </form>
 
       <div className="mt-6">
