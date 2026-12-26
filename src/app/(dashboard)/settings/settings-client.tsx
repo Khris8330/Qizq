@@ -45,15 +45,19 @@ const skillSuggestions = [
 
 function computeCompletion(p: ProfileData) {
   let score = 0;
-  if (p.full_name.trim()) score += 15;
+  if (p.full_name.trim()) score += 20;
   if (p.headline.trim()) score += 15;
   if (p.location.trim()) score += 10;
-  if (p.hourly_rate > 0) score += 10;
-  if (p.bio.trim().length >= 50) score += 20;
+  if (p.bio.trim().length >= 50) score += 25;
   else if (p.bio.trim().length > 0) score += 10;
-  if (p.skills.length >= 3) score += 20;
-  else if (p.skills.length > 0) score += 10;
-  if (p.availability) score += 10;
+  if (p.role === "freelancer") {
+    if (p.hourly_rate > 0) score += 10;
+    if (p.skills.length >= 3) score += 15;
+    else if (p.skills.length > 0) score += 8;
+    if (p.availability) score += 5;
+  } else {
+    score += 30;
+  }
   return Math.min(100, score);
 }
 
@@ -66,9 +70,14 @@ export function SettingsClient({
   const [profile, setProfile] = useState<ProfileData>(initialProfile);
   const [skillInput, setSkillInput] = useState("");
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [message, setMessage] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
 
   const completion = useMemo(() => computeCompletion(profile), [profile]);
+  const isFreelancer = profile.role === "freelancer";
+  const isAvailable = profile.availability === "available";
 
   function update<K extends keyof ProfileData>(key: K, value: ProfileData[K]) {
     setProfile((prev) => ({ ...prev, [key]: value }));
@@ -101,11 +110,11 @@ export function SettingsClient({
       full_name: profile.full_name,
       headline: profile.headline,
       location: profile.location,
-      hourly_rate: profile.hourly_rate,
+      hourly_rate: isFreelancer ? profile.hourly_rate : null,
       currency: profile.currency,
       bio: profile.bio,
-      skills: profile.skills,
-      availability: profile.availability,
+      skills: isFreelancer ? profile.skills : [],
+      availability: isFreelancer ? profile.availability : null,
       role: profile.role,
       profile_completion,
       updated_at: new Date().toISOString(),
@@ -117,19 +126,40 @@ export function SettingsClient({
       return;
     }
 
-    setMessage({ type: "success", text: "Profile saved successfully." });
+    // Keep auth metadata in sync so layout/sidebar pick up role after refresh
+    await supabase.auth.updateUser({
+      data: {
+        full_name: profile.full_name,
+        role: profile.role,
+      },
+    });
+
+    setMessage({
+      type: "success",
+      text:
+        profile.role === initialProfile.role
+          ? "Profile saved successfully."
+          : "Profile saved. Reloading with your updated role…",
+    });
     setSaving(false);
     router.refresh();
+    if (profile.role !== initialProfile.role) {
+      setTimeout(() => {
+        window.location.href = "/dashboard";
+      }, 600);
+    }
   }
-
-  const isAvailable = profile.availability === "available";
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Settings</h1>
-          <p className="mt-1 text-gray-500">Manage your profile and account preferences.</p>
+          <p className="mt-1 text-gray-500">
+            {isFreelancer
+              ? "Manage your freelancer profile and preferences."
+              : "Manage your client profile and preferences."}
+          </p>
         </div>
         <div className="text-right">
           <p className="text-xs font-medium text-gray-500">Profile completeness</p>
@@ -188,6 +218,9 @@ export function SettingsClient({
                   </button>
                 ))}
               </div>
+              <p className="mt-2 text-xs text-gray-400">
+                Changing role updates your navigation after save.
+              </p>
             </div>
           </div>
         </section>
@@ -203,18 +236,24 @@ export function SettingsClient({
                 value={profile.full_name}
                 onChange={(e) => update("full_name", e.target.value)}
                 className="mt-1.5 block w-full rounded-lg border border-gray-200 px-3.5 py-2.5 text-sm outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20"
-                placeholder="Sara Aziz"
+                placeholder="Your name"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700">Professional headline</label>
+              <label className="block text-sm font-medium text-gray-700">
+                {isFreelancer ? "Professional headline" : "Company or title"}
+              </label>
               <input
                 type="text"
                 value={profile.headline}
                 onChange={(e) => update("headline", e.target.value)}
                 className="mt-1.5 block w-full rounded-lg border border-gray-200 px-3.5 py-2.5 text-sm outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20"
-                placeholder="UI/UX Designer & Webflow Developer"
+                placeholder={
+                  isFreelancer
+                    ? "UI/UX Designer & Webflow Developer"
+                    : "Founder at Acme · Hiring managers"
+                }
               />
             </div>
 
@@ -229,29 +268,35 @@ export function SettingsClient({
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700">Hourly rate</label>
-                <input
-                  type="number"
-                  min={1}
-                  value={profile.hourly_rate}
-                  onChange={(e) => update("hourly_rate", Number(e.target.value))}
-                  className="mt-1.5 block w-full rounded-lg border border-gray-200 px-3.5 py-2.5 text-sm outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20"
-                />
+            {isFreelancer && (
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700">
+                    Hourly rate
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={profile.hourly_rate}
+                    onChange={(e) => update("hourly_rate", Number(e.target.value))}
+                    className="mt-1.5 block w-full rounded-lg border border-gray-200 px-3.5 py-2.5 text-sm outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700">
+                    Currency
+                  </label>
+                  <select
+                    value={profile.currency}
+                    onChange={(e) => update("currency", e.target.value)}
+                    className="mt-1.5 block w-full rounded-lg border border-gray-200 px-3.5 py-2.5 text-sm outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20"
+                  >
+                    <option value="NGN">NGN (₦)</option>
+                    <option value="USD">USD ($)</option>
+                  </select>
+                </div>
               </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700">Currency</label>
-                <select
-                  value={profile.currency}
-                  onChange={(e) => update("currency", e.target.value)}
-                  className="mt-1.5 block w-full rounded-lg border border-gray-200 px-3.5 py-2.5 text-sm outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20"
-                >
-                  <option value="USD">USD ($)</option>
-                  <option value="NGN">NGN (₦)</option>
-                </select>
-              </div>
-            </div>
+            )}
 
             <div>
               <label className="block text-sm font-medium text-gray-700">About</label>
@@ -260,91 +305,117 @@ export function SettingsClient({
                 value={profile.bio}
                 onChange={(e) => update("bio", e.target.value)}
                 className="mt-1.5 block w-full rounded-lg border border-gray-200 px-3.5 py-2.5 text-sm outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20"
-                placeholder="Tell clients about your experience..."
+                placeholder={
+                  isFreelancer
+                    ? "Tell clients about your experience..."
+                    : "Tell freelancers about your company or hiring needs..."
+                }
               />
               <p className="mt-1 text-xs text-gray-400">
                 {profile.bio.length} characters (50+ recommended)
               </p>
             </div>
 
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-700">Available for work</p>
-                <p className="text-xs text-gray-500">Show clients you are open to new projects</p>
-              </div>
-              <button
-                type="button"
-                onClick={() =>
-                  update("availability", isAvailable ? "unavailable" : "available")
-                }
-                className={`relative h-6 w-11 rounded-full transition ${
-                  isAvailable ? "bg-brand" : "bg-gray-200"
-                }`}
-              >
-                <span
-                  className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition ${
-                    isAvailable ? "translate-x-5" : ""
-                  }`}
-                />
-              </button>
-            </div>
-          </div>
-        </section>
-
-        <section className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
-          <h2 className="text-lg font-semibold text-gray-900">Skills</h2>
-          <p className="mt-1 text-sm text-gray-500">Add at least 3 skills so matching works well.</p>
-
-          <div className="mt-3 flex flex-wrap gap-2">
-            {profile.skills.map((skill) => (
-              <span
-                key={skill}
-                className="inline-flex items-center gap-1 rounded-full border border-brand/20 bg-brand/5 px-3 py-1 text-xs font-medium text-brand"
-              >
-                {skill}
-                <button type="button" onClick={() => removeSkill(skill)} className="hover:text-brand-hover">
-                  <X className="h-3 w-3" />
-                </button>
-              </span>
-            ))}
-          </div>
-
-          <div className="mt-3 flex gap-2">
-            <input
-              type="text"
-              value={skillInput}
-              onChange={(e) => setSkillInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  addSkill(skillInput);
-                }
-              }}
-              className="flex-1 rounded-lg border border-gray-200 px-3.5 py-2 text-sm outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20"
-              placeholder="Type a skill and press Enter"
-            />
-            <Button type="button" variant="outline" size="sm" onClick={() => addSkill(skillInput)}>
-              <Plus className="h-4 w-4" />
-              Add
-            </Button>
-          </div>
-
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {skillSuggestions
-              .filter((s) => !profile.skills.includes(s))
-              .slice(0, 8)
-              .map((skill) => (
+            {isFreelancer && (
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-gray-700">
+                    Available for work
+                  </p>
+                  <p className="text-xs text-gray-500">
+                    Show clients you are open to new projects
+                  </p>
+                </div>
                 <button
-                  key={skill}
                   type="button"
-                  onClick={() => addSkill(skill)}
-                  className="rounded-full bg-gray-100 px-2.5 py-1 text-xs text-gray-600 transition hover:bg-brand/10 hover:text-brand"
+                  onClick={() =>
+                    update(
+                      "availability",
+                      isAvailable ? "unavailable" : "available"
+                    )
+                  }
+                  className={`relative h-6 w-11 rounded-full transition ${
+                    isAvailable ? "bg-brand" : "bg-gray-200"
+                  }`}
                 >
-                  + {skill}
+                  <span
+                    className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition ${
+                      isAvailable ? "translate-x-5" : ""
+                    }`}
+                  />
                 </button>
-              ))}
+              </div>
+            )}
           </div>
         </section>
+
+        {isFreelancer && (
+          <section className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
+            <h2 className="text-lg font-semibold text-gray-900">Skills</h2>
+            <p className="mt-1 text-sm text-gray-500">
+              Add at least 3 skills so matching works well.
+            </p>
+
+            <div className="mt-3 flex flex-wrap gap-2">
+              {profile.skills.map((skill) => (
+                <span
+                  key={skill}
+                  className="inline-flex items-center gap-1 rounded-full border border-brand/20 bg-brand/5 px-3 py-1 text-xs font-medium text-brand"
+                >
+                  {skill}
+                  <button
+                    type="button"
+                    onClick={() => removeSkill(skill)}
+                    className="hover:text-brand-hover"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </span>
+              ))}
+            </div>
+
+            <div className="mt-3 flex gap-2">
+              <input
+                type="text"
+                value={skillInput}
+                onChange={(e) => setSkillInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    addSkill(skillInput);
+                  }
+                }}
+                className="flex-1 rounded-lg border border-gray-200 px-3.5 py-2 text-sm outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20"
+                placeholder="Type a skill and press Enter"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => addSkill(skillInput)}
+              >
+                <Plus className="h-4 w-4" />
+                Add
+              </Button>
+            </div>
+
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {skillSuggestions
+                .filter((s) => !profile.skills.includes(s))
+                .slice(0, 8)
+                .map((skill) => (
+                  <button
+                    key={skill}
+                    type="button"
+                    onClick={() => addSkill(skill)}
+                    className="rounded-full bg-gray-100 px-2.5 py-1 text-xs text-gray-600 transition hover:bg-brand/10 hover:text-brand"
+                  >
+                    + {skill}
+                  </button>
+                ))}
+            </div>
+          </section>
+        )}
 
         <div className="flex justify-end gap-3">
           <Button type="button" variant="outline" onClick={() => router.push("/profile")}>

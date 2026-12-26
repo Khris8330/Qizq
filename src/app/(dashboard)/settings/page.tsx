@@ -20,12 +20,19 @@ export default async function SettingsPage() {
     .eq("id", user.id)
     .single();
 
-  const { data: portfolio } = await supabase
-    .from("portfolio_items")
-    .select("id, title, description, image_url, project_url, skills_used, is_featured")
-    .eq("profile_id", user.id)
-    .order("sort_order", { ascending: true })
-    .order("created_at", { ascending: false });
+  const role = profile?.role || "freelancer";
+  const isFreelancer = role === "freelancer";
+
+  const { data: portfolio } = isFreelancer
+    ? await supabase
+        .from("portfolio_items")
+        .select(
+          "id, title, description, image_url, project_url, skills_used, is_featured"
+        )
+        .eq("profile_id", user.id)
+        .order("sort_order", { ascending: true })
+        .order("created_at", { ascending: false })
+    : { data: [] };
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -38,22 +45,26 @@ export default async function SettingsPage() {
           headline: profile?.headline || "",
           location: profile?.location || "",
           hourly_rate: Number(profile?.hourly_rate) || 25,
-          currency: profile?.currency || "USD",
+          currency: profile?.currency || "NGN",
           bio: profile?.bio || "",
           skills: profile?.skills || [],
           availability: profile?.availability || "available",
-          role: profile?.role || "freelancer",
+          role: role,
         }}
       />
-      <PayoutSection
-        initial={{
-          bank_code: profile?.bank_code || null,
-          bank_name: profile?.bank_name || null,
-          account_number: profile?.account_number || null,
-          account_name: profile?.account_name || null,
-        }}
-      />
-      <PortfolioSection userId={user.id} initialItems={portfolio || []} />
+      {isFreelancer && (
+        <>
+          <PayoutSection
+            initial={{
+              bank_code: profile?.bank_code || null,
+              bank_name: profile?.bank_name || null,
+              account_number: profile?.account_number || null,
+              account_name: profile?.account_name || null,
+            }}
+          />
+          <PortfolioSection userId={user.id} initialItems={portfolio || []} />
+        </>
+      )}
     </div>
   );
 }

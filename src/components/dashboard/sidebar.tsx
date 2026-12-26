@@ -16,6 +16,7 @@ import {
   LogOut,
   PlusCircle,
   Search,
+  ShieldAlert,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
@@ -48,6 +49,7 @@ interface SidebarProps {
     avatar_url?: string | null;
     is_top_rated?: boolean | null;
     role?: Role;
+    is_admin?: boolean | null;
   } | null;
 }
 
@@ -55,7 +57,12 @@ export function Sidebar({ user }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const isClient = user?.role === "client";
-  const navItems = isClient ? clientNav : freelancerNav;
+  const navItems = [
+    ...(isClient ? clientNav : freelancerNav),
+    ...(user?.is_admin
+      ? [{ href: "/admin/disputes", label: "Disputes", icon: ShieldAlert }]
+      : []),
+  ];
 
   async function handleSignOut() {
     const supabase = createClient();
@@ -107,6 +114,7 @@ export function Sidebar({ user }: SidebarProps) {
             </p>
             <p className="truncate text-xs text-gray-500">
               {isClient ? "Client" : user?.headline || "Freelancer"}
+              {user?.is_admin ? " · Admin" : ""}
             </p>
           </div>
         </div>

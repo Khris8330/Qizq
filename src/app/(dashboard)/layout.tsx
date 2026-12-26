@@ -29,7 +29,7 @@ export default async function DashboardLayout({
 
   let { data: profile } = await supabase
     .from("profiles")
-    .select("full_name, headline, avatar_url, is_top_rated, role")
+    .select("full_name, headline, avatar_url, is_top_rated, role, is_admin")
     .eq("id", user.id)
     .maybeSingle();
 
@@ -43,7 +43,7 @@ export default async function DashboardLayout({
     });
     const res = await supabase
       .from("profiles")
-      .select("full_name, headline, avatar_url, is_top_rated, role")
+      .select("full_name, headline, avatar_url, is_top_rated, role, is_admin")
       .eq("id", user.id)
       .maybeSingle();
     profile = res.data;
@@ -61,7 +61,7 @@ export default async function DashboardLayout({
       .eq("id", user.id);
     const res = await supabase
       .from("profiles")
-      .select("full_name, headline, avatar_url, is_top_rated, role")
+      .select("full_name, headline, avatar_url, is_top_rated, role, is_admin")
       .eq("id", user.id)
       .maybeSingle();
     profile = res.data;
@@ -73,6 +73,7 @@ export default async function DashboardLayout({
     avatar_url: profile?.avatar_url || null,
     is_top_rated: profile?.is_top_rated || null,
     role: (profile?.role || metaRole || "freelancer") as string,
+    is_admin: profile?.is_admin || false,
   };
 
   const isClient = sidebarUser.role === "client";
