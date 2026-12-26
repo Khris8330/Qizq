@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { redirect, notFound } from "next/navigation";
 import { ContractDetailClient } from "./contract-detail-client";
+import { ReviewForm } from "@/components/contracts/review-form";
 
 export default async function ContractDetailPage({
   params,
@@ -39,18 +40,43 @@ export default async function ContractDetailPage({
 
   const { data: otherProfile } = await supabase
     .from("profiles")
-    .select("id, full_name, headline, avatar_url, paystack_recipient_code, account_number")
+    .select(
+      "id, full_name, headline, avatar_url, paystack_recipient_code, account_number"
+    )
     .eq("id", otherId)
     .single();
 
+  const { data: myReview } = await supabase
+    .from("reviews")
+    .select("rating, comment")
+    .eq("contract_id", id)
+    .eq("reviewer_id", user.id)
+    .maybeSingle();
+
   return (
-    <Suspense fallback={<div className="p-6 text-sm text-gray-500">Loading contract…</div>}>
-      <ContractDetailClient
-        contract={contract}
-        criteria={criteria || []}
-        userId={user.id}
-        otherProfile={otherProfile}
-      />
+    <Suspense
+      fallback={
+        <div className="p-6 text-sm text-gray-500">Loading contract…</div>
+      }
+    >
+      <div className="space-y-6">
+        <ContractDetailClient
+          contract={contract}
+          criteria={criteria || []}
+          userId={user.id}
+          otherProfile={otherProfile}
+        />
+        {contract.status === "completed" && otherProfile && (
+          <div className="mx-auto max-w-3xl">
+            <ReviewForm
+              contractId={contract.id}
+              revieweeId={otherId}
+              revieweeName={otherProfile.full_name || "the other party"}
+              existing={myReview}
+            />
+          </div>
+        )}
+      </div>
     </Suspense>
   );
 }

@@ -38,13 +38,23 @@ interface PortfolioItem {
   project_url: string | null;
 }
 
+interface ReviewRow {
+  id: string;
+  rating: number;
+  comment: string | null;
+  created_at: string;
+  reviewer_name: string;
+}
+
 export function PublicProfileClient({
   profile,
   portfolio = [],
+  reviews = [],
 }: {
   profile: Profile;
   currentUserId: string;
   portfolio?: PortfolioItem[];
+  reviews?: ReviewRow[];
 }) {
   const currencySymbol = profile.currency === "NGN" ? "₦" : "$";
 
@@ -69,7 +79,9 @@ export function PublicProfileClient({
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-2xl font-bold text-gray-900">{profile.full_name}</h1>
+                  <h1 className="text-2xl font-bold text-gray-900">
+                    {profile.full_name}
+                  </h1>
                   {profile.is_top_rated && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">
                       <Star className="h-3.5 w-3.5 fill-amber-500 text-amber-500" />
@@ -89,6 +101,9 @@ export function PublicProfileClient({
                     <span className="inline-flex items-center gap-1">
                       <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
                       {profile.rating.toFixed(1)}
+                      <span className="text-gray-400">
+                        ({profile.reviews_count})
+                      </span>
                     </span>
                   )}
                   <span className="inline-flex items-center gap-1">
@@ -107,7 +122,9 @@ export function PublicProfileClient({
                   </p>
                 )}
                 {profile.is_available && (
-                  <p className="mt-1 text-sm font-medium text-emerald-600">Available now</p>
+                  <p className="mt-1 text-sm font-medium text-emerald-600">
+                    Available now
+                  </p>
                 )}
               </div>
             </div>
@@ -167,7 +184,9 @@ export function PublicProfileClient({
                           className="h-full w-full object-cover"
                         />
                       ) : (
-                        <span className="text-3xl font-bold text-brand/30">{item.title[0]}</span>
+                        <span className="text-3xl font-bold text-brand/30">
+                          {item.title[0]}
+                        </span>
                       )}
                     </div>
                     <div className="p-3">
@@ -175,7 +194,9 @@ export function PublicProfileClient({
                         {item.title}
                       </p>
                       {item.description && (
-                        <p className="mt-0.5 line-clamp-2 text-xs text-gray-500">{item.description}</p>
+                        <p className="mt-0.5 line-clamp-2 text-xs text-gray-500">
+                          {item.description}
+                        </p>
                       )}
                       {item.project_url && (
                         <a
@@ -192,6 +213,53 @@ export function PublicProfileClient({
                   </div>
                 ))}
               </div>
+            )}
+          </section>
+
+          <section className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
+            <h2 className="text-lg font-semibold text-gray-900">
+              Reviews{" "}
+              {profile.reviews_count > 0 && (
+                <span className="text-sm font-normal text-gray-400">
+                  ({profile.reviews_count})
+                </span>
+              )}
+            </h2>
+            {reviews.length === 0 ? (
+              <p className="mt-3 text-sm text-gray-500">No reviews yet.</p>
+            ) : (
+              <ul className="mt-4 space-y-4">
+                {reviews.map((r) => (
+                  <li
+                    key={r.id}
+                    className="border-b border-gray-50 pb-4 last:border-0 last:pb-0"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-sm font-medium text-gray-900">
+                        {r.reviewer_name}
+                      </p>
+                      <div className="flex items-center gap-0.5">
+                        {Array.from({ length: 5 }).map((_, i) => (
+                          <Star
+                            key={i}
+                            className={`h-3.5 w-3.5 ${
+                              i < r.rating
+                                ? "fill-amber-400 text-amber-400"
+                                : "text-gray-200"
+                            }`}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                    {r.comment && (
+                      <p className="mt-1 text-sm text-gray-600">{r.comment}</p>
+                    )}
+                    <p className="mt-1 text-xs text-gray-400">
+                      {new Date(r.created_at).toLocaleDateString()}
+                    </p>
+                  </li>
+                ))}
+              </ul>
             )}
           </section>
         </div>

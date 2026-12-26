@@ -62,6 +62,16 @@ export default async function JobsPage() {
     .eq("status", "open")
     .order("published_at", { ascending: false });
 
+  let savedIds: string[] = [];
+  if (user) {
+    const { data: saved } = await supabase
+      .from("saved_items")
+      .select("entity_id")
+      .eq("profile_id", user.id)
+      .eq("entity_type", "job");
+    savedIds = (saved || []).map((s) => s.entity_id as string);
+  }
+
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const mapped = ((jobs || []) as any[]).map((j) => {
     const skills: string[] = j.skills_required || [];
@@ -88,14 +98,17 @@ export default async function JobsPage() {
       budget_type: (j.budget_type === "hourly" ? "hourly" : "fixed") as
         | "fixed"
         | "hourly",
-      currency: (j.currency as string) || "USD",
+      currency: (j.currency as string) || "NGN",
       description: j.description as string,
       skills,
+      experience_level: (j.experience_level as string) || "",
       posted_at: timeAgo(j.published_at || j.created_at),
+      posted_ts: new Date(j.published_at || j.created_at || 0).getTime(),
       avg_bid: 0,
       match_score: match,
+      saved: savedIds.includes(j.id),
     };
   });
 
-  return <JobSearchClient jobs={mapped} />;
+  return <JobSearchClient jobs={mapped} userId={user?.id || null} />;
 }
