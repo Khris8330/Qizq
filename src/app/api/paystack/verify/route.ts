@@ -84,7 +84,6 @@ export async function GET(req: NextRequest) {
         })
         .eq("id", contract.id);
 
-      // Ledger: client funded escrow
       await supabase.from("transactions").insert({
         contract_id: contract.id,
         user_id: contract.client_id,
@@ -100,6 +99,16 @@ export async function GET(req: NextRequest) {
           channel: tx.channel,
           paid_at: tx.paid_at,
         },
+      });
+
+      // Notify freelancer that escrow is funded
+      await supabase.rpc("create_notification", {
+        p_user_id: contract.freelancer_id,
+        p_type: "escrow_funded",
+        p_title: "Escrow funded",
+        p_body: `“${contract.title}” is funded. You can start work.`,
+        p_data: { contract_id: contract.id },
+        p_link: `/contracts/${contract.id}`,
       });
     }
 

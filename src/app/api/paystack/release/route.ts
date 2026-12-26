@@ -152,7 +152,6 @@ export async function POST(req: NextRequest) {
 
     await bumpEarnings(supabase, contract.freelancer_id, payout);
 
-    // Ledger rows
     await supabase.from("transactions").insert([
       {
         contract_id: contract.id,
@@ -184,6 +183,15 @@ export async function POST(req: NextRequest) {
         metadata: { gross: amount, payout },
       },
     ]);
+
+    await supabase.rpc("create_notification", {
+      p_user_id: contract.freelancer_id,
+      p_type: "payment_released",
+      p_title: "Payment released",
+      p_body: `Payment for “${contract.title}” was released to you.`,
+      p_data: { contract_id: contract.id, payout },
+      p_link: `/contracts/${contract.id}/receipt`,
+    });
 
     return NextResponse.json({
       ok: true,

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import { notifyUser } from "@/lib/notifications";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, CheckCircle2, Loader2 } from "lucide-react";
 
@@ -13,6 +14,7 @@ interface Job {
   budget_max: number;
   currency: string;
   budget_type: string;
+  client_id?: string;
 }
 
 interface Props {
@@ -47,7 +49,6 @@ export function ApplyClient({ job, userId }: Props) {
 
     const supabase = createClient();
 
-    // Prevent duplicate proposals
     const { data: existing } = await supabase
       .from("proposals")
       .select("id")
@@ -77,10 +78,9 @@ export function ApplyClient({ job, userId }: Props) {
       return;
     }
 
-    // Bump proposals_count
     const { data: jobRow } = await supabase
       .from("jobs")
-      .select("proposals_count")
+      .select("proposals_count, client_id, title")
       .eq("id", job.id)
       .single();
 
@@ -91,6 +91,18 @@ export function ApplyClient({ job, userId }: Props) {
         updated_at: new Date().toISOString(),
       })
       .eq("id", job.id);
+
+    const clientId = jobRow?.client_id || job.client_id;
+    if (clientId) {
+      await notifyUser({
+        userId: clientId,
+        type: "proposal_received",
+        title: "New proposal",
+        body: `Someone proposed on “${jobRow?.title || job.title}”.`,
+        link: `/jobs/${job.id}`,
+        data: { job_id: job.id },
+      });
+    }
 
     setSuccess(true);
     setLoading(false);
