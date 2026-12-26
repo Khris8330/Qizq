@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { redirect, notFound } from "next/navigation";
 import { ContractDetailClient } from "./contract-detail-client";
@@ -43,11 +44,13 @@ export default async function ContractDetailPage({
     .single();
 
   return (
-    <ContractDetailClient
-      contract={contract}
-      criteria={criteria || []}
-      userId={user.id}
-      otherProfile={otherProfile}
-    />
+    <Suspense fallback={<div className="p-6 text-sm text-gray-500">Loading contract…</div>}>
+      <ContractDetailClient
+        contract={contract}
+        criteria={criteria || []}
+        userId={user.id}
+        otherProfile={otherProfile}
+      />
+    </Suspense>
   );
 }
