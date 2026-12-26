@@ -11,6 +11,7 @@ import {
   FileSignature,
   MessageSquare,
   Wallet,
+  CreditCard,
   Settings,
   LogOut,
   PlusCircle,
@@ -36,6 +37,7 @@ const clientNav = [
   { href: "/jobs", label: "My jobs", icon: Briefcase },
   { href: "/contracts", label: "Contracts", icon: FileSignature },
   { href: "/messages", label: "Messages", icon: MessageSquare },
+  { href: "/payments", label: "Payments", icon: CreditCard },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 

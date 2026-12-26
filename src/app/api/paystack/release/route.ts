@@ -46,6 +46,7 @@ export async function POST(req: NextRequest) {
     const amount = Number(contract.amount);
     const fee = Math.round(amount * (FEE_PERCENT / 100) * 100) / 100;
     const payout = Math.round((amount - fee) * 100) / 100;
+    const currency = contract.currency || "NGN";
 
     const { data: freelancer } = await supabase
       .from("profiles")
@@ -84,7 +85,7 @@ export async function POST(req: NextRequest) {
           name: freelancer.account_name || freelancer.full_name || "Freelancer",
           account_number: freelancer.account_number,
           bank_code: freelancer.bank_code,
-          currency: (contract.currency || "NGN").toUpperCase(),
+          currency: currency.toUpperCase(),
         }),
       });
       const recipData = await recipRes.json();
@@ -120,40 +121,18 @@ export async function POST(req: NextRequest) {
     });
 
     const transferData = await transferRes.json();
+    const transferOk = transferRes.ok && transferData?.status;
+    const msg = transferData?.message || "Transfer failed";
+    const softFail =
+      !transferOk &&
+      (String(msg).toLowerCase().includes("balance") ||
+        String(msg).toLowerCase().includes("otp"));
 
-    if (!transferRes.ok || !transferData?.status) {
-      const msg = transferData?.message || "Transfer failed";
-      if (
-        String(msg).toLowerCase().includes("balance") ||
-        String(msg).toLowerCase().includes("otp")
-      ) {
-        await supabase
-          .from("contracts")
-          .update({
-            payment_status: "released",
-            status: "completed",
-            platform_fee_percent: FEE_PERCENT,
-            platform_fee_amount: fee,
-            freelancer_payout_amount: payout,
-            released_at: new Date().toISOString(),
-            paystack_transfer_reference: transferRef,
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", contract.id);
-
-        await bumpEarnings(supabase, contract.freelancer_id, payout);
-
-        return NextResponse.json({
-          ok: true,
-          warning: msg,
-          fee,
-          payout,
-          message:
-            "Contract marked released. Paystack transfer needs wallet balance / approval in live mode.",
-        });
-      }
+    if (!transferOk && !softFail) {
       return NextResponse.json({ error: msg }, { status: 502 });
     }
+
+    const now = new Date().toISOString();
 
     await supabase
       .from("contracts")
@@ -163,16 +142,59 @@ export async function POST(req: NextRequest) {
         platform_fee_percent: FEE_PERCENT,
         platform_fee_amount: fee,
         freelancer_payout_amount: payout,
-        released_at: new Date().toISOString(),
+        released_at: now,
         paystack_transfer_code: transferData.data?.transfer_code || null,
         paystack_transfer_reference: transferRef,
-        updated_at: new Date().toISOString(),
+        completed_at: now,
+        updated_at: now,
       })
       .eq("id", contract.id);
 
     await bumpEarnings(supabase, contract.freelancer_id, payout);
 
-    return NextResponse.json({ ok: true, fee, payout, transfer: transferData.data });
+    // Ledger rows
+    await supabase.from("transactions").insert([
+      {
+        contract_id: contract.id,
+        user_id: contract.freelancer_id,
+        counterparty_id: contract.client_id,
+        type: "payout",
+        amount: payout,
+        currency,
+        status: transferOk ? "completed" : "pending",
+        description: `Payout for “${contract.title}” (after ${FEE_PERCENT}% fee)`,
+        paystack_reference: transferRef,
+        metadata: {
+          platform_fee: fee,
+          gross: amount,
+          soft_fail: softFail || false,
+          transfer_message: transferOk ? null : msg,
+        },
+      },
+      {
+        contract_id: contract.id,
+        user_id: contract.client_id,
+        counterparty_id: contract.freelancer_id,
+        type: "platform_fee",
+        amount: fee,
+        currency,
+        status: "completed",
+        description: `Platform fee (${FEE_PERCENT}%) on “${contract.title}”`,
+        paystack_reference: transferRef,
+        metadata: { gross: amount, payout },
+      },
+    ]);
+
+    return NextResponse.json({
+      ok: true,
+      fee,
+      payout,
+      warning: softFail ? msg : undefined,
+      message: softFail
+        ? "Contract marked released. Paystack transfer needs wallet balance / approval in live mode."
+        : undefined,
+      transfer: transferData.data || null,
+    });
   } catch (err) {
     console.error("Release error:", err);
     return NextResponse.json({ error: "Release failed" }, { status: 500 });

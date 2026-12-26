@@ -23,12 +23,13 @@ export async function POST(req: NextRequest) {
   }
 
   const supabase = createClient(url, serviceKey);
-
   const now = new Date().toISOString();
 
   const { data: due, error } = await supabase
     .from("contracts")
-    .select("id, client_id, amount, currency, title, freelancer_id, payment_status")
+    .select(
+      "id, client_id, freelancer_id, amount, currency, title, payment_status"
+    )
     .eq("status", "delivered")
     .eq("payment_status", "escrowed")
     .is("disputed_at", null)
@@ -41,10 +42,10 @@ export async function POST(req: NextRequest) {
   const results: { id: string; ok: boolean; error?: string }[] = [];
 
   for (const c of due || []) {
-    // Mark completed + released; transfer is best-effort via internal call pattern
     const amount = Number(c.amount);
     const fee = Math.round(amount * 0.1 * 100) / 100;
     const payout = Math.round((amount - fee) * 100) / 100;
+    const currency = c.currency || "NGN";
 
     const { error: upErr } = await supabase
       .from("contracts")
@@ -55,9 +56,53 @@ export async function POST(req: NextRequest) {
         platform_fee_amount: fee,
         freelancer_payout_amount: payout,
         released_at: now,
+        completed_at: now,
         updated_at: now,
       })
       .eq("id", c.id);
+
+    if (!upErr) {
+      const { data: prof } = await supabase
+        .from("profiles")
+        .select("total_earnings, jobs_completed")
+        .eq("id", c.freelancer_id)
+        .single();
+
+      if (prof) {
+        await supabase
+          .from("profiles")
+          .update({
+            total_earnings: Number(prof.total_earnings || 0) + payout,
+            jobs_completed: Number(prof.jobs_completed || 0) + 1,
+          })
+          .eq("id", c.freelancer_id);
+      }
+
+      await supabase.from("transactions").insert([
+        {
+          contract_id: c.id,
+          user_id: c.freelancer_id,
+          counterparty_id: c.client_id,
+          type: "payout",
+          amount: payout,
+          currency,
+          status: "pending",
+          description: `Auto-release payout for “${c.title}”`,
+          metadata: { auto_release: true, platform_fee: fee, gross: amount },
+        },
+        {
+          contract_id: c.id,
+          user_id: c.client_id,
+          counterparty_id: c.freelancer_id,
+          type: "platform_fee",
+          amount: fee,
+          currency,
+          status: "completed",
+          description: `Platform fee (10%) on “${c.title}” (auto-release)`,
+          metadata: { auto_release: true, payout },
+        },
+      ]);
+    }
 
     results.push({ id: c.id, ok: !upErr, error: upErr?.message });
   }

@@ -4,22 +4,21 @@ import { createClient } from "@/lib/supabase/server";
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const reference = searchParams.get("reference") || searchParams.get("trxref");
-  const contractId = searchParams.get("contract_id");
+  const contractIdParam = searchParams.get("contract_id");
 
   const origin =
-    req.headers.get("origin") ||
     process.env.NEXT_PUBLIC_SITE_URL ||
     new URL(req.url).origin;
 
-  const contractsUrl = `${origin}/contracts`;
+  const contractsListUrl = `${origin}/contracts`;
 
   if (!reference) {
-    return NextResponse.redirect(`${contractsUrl}?payment=missing_ref`);
+    return NextResponse.redirect(`${contractsListUrl}?payment=missing_ref`);
   }
 
   const secretKey = process.env.PAYSTACK_SECRET_KEY;
   if (!secretKey) {
-    return NextResponse.redirect(`${contractsUrl}?payment=config_error`);
+    return NextResponse.redirect(`${contractsListUrl}?payment=config_error`);
   }
 
   try {
@@ -35,16 +34,16 @@ export async function GET(req: NextRequest) {
     const verifyData = await verifyRes.json();
 
     if (!verifyRes.ok || !verifyData?.status) {
-      return NextResponse.redirect(`${contractsUrl}?payment=failed`);
+      return NextResponse.redirect(`${contractsListUrl}?payment=failed`);
     }
 
     const tx = verifyData.data;
     if (tx.status !== "success") {
-      return NextResponse.redirect(`${contractsUrl}?payment=failed`);
+      return NextResponse.redirect(`${contractsListUrl}?payment=failed`);
     }
 
     const metaContractId =
-      contractId ||
+      contractIdParam ||
       tx.metadata?.contract_id ||
       null;
 
@@ -53,8 +52,9 @@ export async function GET(req: NextRequest) {
       data: { user },
     } = await supabase.auth.getUser();
 
-    // Find contract by reference or metadata id
-    let query = supabase.from("contracts").select("id, client_id, payment_status");
+    let query = supabase
+      .from("contracts")
+      .select("id, client_id, freelancer_id, amount, currency, title, payment_status");
 
     if (metaContractId) {
       query = query.eq("id", metaContractId);
@@ -65,12 +65,11 @@ export async function GET(req: NextRequest) {
     const { data: contract } = await query.maybeSingle();
 
     if (!contract) {
-      return NextResponse.redirect(`${contractsUrl}?payment=not_found`);
+      return NextResponse.redirect(`${contractsListUrl}?payment=not_found`);
     }
 
-    // Only the client (or webhook) should mark as paid; require login match when possible
     if (user && contract.client_id !== user.id) {
-      return NextResponse.redirect(`${contractsUrl}?payment=forbidden`);
+      return NextResponse.redirect(`${contractsListUrl}?payment=forbidden`);
     }
 
     if (contract.payment_status !== "escrowed" && contract.payment_status !== "released") {
@@ -84,11 +83,31 @@ export async function GET(req: NextRequest) {
           updated_at: new Date().toISOString(),
         })
         .eq("id", contract.id);
+
+      // Ledger: client funded escrow
+      await supabase.from("transactions").insert({
+        contract_id: contract.id,
+        user_id: contract.client_id,
+        counterparty_id: contract.freelancer_id,
+        type: "escrow_fund",
+        amount: Number(contract.amount),
+        currency: contract.currency || "NGN",
+        status: "completed",
+        description: `Escrow funded for “${contract.title}”`,
+        paystack_reference: reference,
+        metadata: {
+          paystack_amount: tx.amount,
+          channel: tx.channel,
+          paid_at: tx.paid_at,
+        },
+      });
     }
 
-    return NextResponse.redirect(`${contractsUrl}?payment=success`);
+    return NextResponse.redirect(
+      `${origin}/contracts/${contract.id}?payment=success`
+    );
   } catch (err) {
     console.error("Paystack verify error:", err);
-    return NextResponse.redirect(`${contractsUrl}?payment=error`);
+    return NextResponse.redirect(`${contractsListUrl}?payment=error`);
   }
 }
