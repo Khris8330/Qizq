@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { notifyUser } from "@/lib/notifications";
 import { Button } from "@/components/ui/button";
 import {
   BadgeCheck,
@@ -92,6 +93,20 @@ export function JobDetailClient({
       return;
     }
 
+    if (status === "shortlisted" || status === "rejected") {
+      await notifyUser({
+        userId: freelancerId,
+        type: "proposal_update",
+        title: status === "shortlisted" ? "Proposal shortlisted" : "Proposal update",
+        body:
+          status === "shortlisted"
+            ? `Your proposal on “${job.title}” was shortlisted.`
+            : `Your proposal on “${job.title}” was not selected.`,
+        link: `/jobs/${job.id}`,
+        data: { job_id: job.id, proposal_id: proposalId, status },
+      });
+    }
+
     if (status === "accepted") {
       const { data: contract, error: cErr } = await supabase
         .from("contracts")
@@ -131,8 +146,16 @@ export function JobDetailClient({
         .neq("id", proposalId)
         .eq("status", "pending");
 
-      setActing(null);
       if (contract?.id) {
+        await notifyUser({
+          userId: freelancerId,
+          type: "hired",
+          title: "You were hired",
+          body: `A client hired you for “${job.title}”. Open the contract to set completion criteria.`,
+          link: `/contracts/${contract.id}`,
+          data: { contract_id: contract.id, job_id: job.id },
+        });
+        setActing(null);
         router.push(`/contracts/${contract.id}`);
         return;
       }
@@ -243,7 +266,7 @@ export function JobDetailClient({
         {!isOwner && job.status === "open" && (
           <div className="mt-6 flex flex-wrap gap-3">
             <Button asChild size="lg">
-              <Link href={`/jobs/${job.id}/apply`}>Submit a Proposal</Link>
+              <Link href={`/jobs/${job.id}/apply">Submit a Proposal</Link>
             </Button>
             <Button variant="outline" size="lg">
               <Bookmark className="h-4 w-4" />
