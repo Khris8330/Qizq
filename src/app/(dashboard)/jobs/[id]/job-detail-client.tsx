@@ -266,7 +266,7 @@ export function JobDetailClient({
         {!isOwner && job.status === "open" && (
           <div className="mt-6 flex flex-wrap gap-3">
             <Button asChild size="lg">
-              <Link href={`/jobs/${job.id}/apply">Submit a Proposal</Link>
+              <Link href={`/jobs/${job.id}/apply`}>Submit a Proposal</Link>
             </Button>
             <Button variant="outline" size="lg">
               <Bookmark className="h-4 w-4" />
