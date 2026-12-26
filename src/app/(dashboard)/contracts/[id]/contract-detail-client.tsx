@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,6 +12,7 @@ import {
   Plus,
   Trash2,
   AlertTriangle,
+  Receipt,
 } from "lucide-react";
 
 type Criterion = {
@@ -44,6 +45,8 @@ export function ContractDetailClient({
   } | null;
 }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const paymentResult = searchParams.get("payment");
   const isClient = initial.client_id === userId;
   const isFreelancer = initial.freelancer_id === userId;
 
@@ -340,6 +343,8 @@ export function ContractDetailClient({
         ...c,
         payment_status: "released",
         status: "completed",
+        platform_fee_amount: data.fee,
+        freelancer_payout_amount: data.payout,
       }));
       router.refresh();
     } catch {
@@ -386,8 +391,23 @@ export function ContractDetailClient({
             {new Date(contract.review_deadline).toLocaleString()}
           </p>
         )}
+        {(contract.payment_status === "escrowed" ||
+          contract.payment_status === "released") && (
+          <Link
+            href={`/contracts/${contract.id}/receipt`}
+            className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-brand hover:underline"
+          >
+            <Receipt className="h-4 w-4" />
+            View receipt
+          </Link>
+        )}
       </div>
 
+      {paymentResult === "success" && (
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          Payment successful. Funds are held in escrow until you approve delivery (or the 2-day review window ends).
+        </div>
+      )}
       {error && (
         <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           {error}
@@ -399,7 +419,6 @@ export function ContractDetailClient({
         </div>
       )}
 
-      {/* Criteria */}
       <section className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
         <h2 className="text-lg font-semibold text-gray-900">
           Completion criteria ({criteria.length}/7)
@@ -433,9 +452,7 @@ export function ContractDetailClient({
                   <Trash2 className="h-4 w-4" />
                 </button>
               )}
-              {c.freelancer_done && (
-                <Check className="h-4 w-4 text-emerald-600" />
-              )}
+              {c.freelancer_done && <Check className="h-4 w-4 text-emerald-600" />}
             </li>
           ))}
         </ul>
@@ -478,23 +495,24 @@ export function ContractDetailClient({
         </div>
       </section>
 
-      {/* Payment */}
-      {isClient && criteriaAccepted && (contract.payment_status === "unpaid" || contract.payment_status === "pending") && (
-        <section className="rounded-xl border border-brand/20 bg-brand/5 p-6">
-          <h2 className="text-lg font-semibold text-gray-900">Fund escrow</h2>
-          <p className="mt-1 text-sm text-gray-600">
-            Pay {symbol}
-            {amount.toLocaleString()} into escrow before work starts. Released after approval or 2-day review timeout (10% platform fee on release).
-          </p>
-          <Button className="mt-4" onClick={payNow} disabled={busy}>
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            Pay {symbol}
-            {amount.toLocaleString()}
-          </Button>
-        </section>
-      )}
+      {isClient &&
+        criteriaAccepted &&
+        (contract.payment_status === "unpaid" || contract.payment_status === "pending") && (
+          <section className="rounded-xl border border-brand/20 bg-brand/5 p-6">
+            <h2 className="text-lg font-semibold text-gray-900">Fund escrow</h2>
+            <p className="mt-1 text-sm text-gray-600">
+              Pay {symbol}
+              {amount.toLocaleString()} into escrow before work starts. Released after approval or
+              2-day review timeout (10% platform fee on release).
+            </p>
+            <Button className="mt-4" onClick={payNow} disabled={busy}>
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              Pay {symbol}
+              {amount.toLocaleString()}
+            </Button>
+          </section>
+        )}
 
-      {/* Submit */}
       {isFreelancer &&
         criteriaAccepted &&
         contract.payment_status === "escrowed" &&
@@ -523,7 +541,6 @@ export function ContractDetailClient({
           </section>
         )}
 
-      {/* Client review */}
       {isClient && contract.status === "delivered" && contract.payment_status === "escrowed" && (
         <section className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm space-y-4">
           <h2 className="text-lg font-semibold text-gray-900">Review delivery</h2>
@@ -561,21 +578,19 @@ export function ContractDetailClient({
       {contract.payment_status === "released" && (
         <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
           Payment released
-          {contract.freelancer_payout_amount != null &&
-            ` · Freelancer: ${symbol}${Number(contract.freelancer_payout_amount).toLocaleString()}`}
-          {contract.platform_fee_amount != null &&
-            ` · Platform fee: ${symbol}${Number(contract.platform_fee_amount).toLocaleString()}`}
+          {contract.freelancer_payout_amount != null
+            ? `. Freelancer payout: ${symbol}${Number(
+                contract.freelancer_payout_amount
+              ).toLocaleString()}`
+            : ""}
+          {contract.platform_fee_amount != null
+            ? ` · Platform fee: ${symbol}${Number(contract.platform_fee_amount).toLocaleString()}`
+            : ""}
+          .{" "}
+          <Link href={`/contracts/${contract.id}/receipt`} className="font-medium underline">
+            View receipt
+          </Link>
         </div>
-      )}
-
-      {isFreelancer && !otherProfile?.account_number && !contract.paystack_recipient_code && (
-        <p className="text-sm text-amber-700">
-          Add your bank details in{" "}
-          <Link href="/settings" className="font-medium underline">
-            Settings → Payout
-          </Link>{" "}
-          so you can receive releases.
-        </p>
       )}
     </div>
   );
