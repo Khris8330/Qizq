@@ -17,6 +17,7 @@ import {
   PlusCircle,
   Search,
   ShieldAlert,
+  Package,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
@@ -25,6 +26,7 @@ type Role = "client" | "freelancer" | string | null | undefined;
 const freelancerNav = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/jobs", label: "Find work", icon: Search },
+  { href: "/gigs", label: "My gigs", icon: Package },
   { href: "/proposals", label: "Proposals", icon: FileText },
   { href: "/contracts", label: "Contracts", icon: FileSignature },
   { href: "/messages", label: "Messages", icon: MessageSquare },
@@ -36,6 +38,7 @@ const clientNav = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/jobs/new", label: "Post a job", icon: PlusCircle },
   { href: "/jobs", label: "My jobs", icon: Briefcase },
+  { href: "/gigs", label: "Browse gigs", icon: Package },
   { href: "/contracts", label: "Contracts", icon: FileSignature },
   { href: "/messages", label: "Messages", icon: MessageSquare },
   { href: "/payments", label: "Payments", icon: CreditCard },
@@ -84,7 +87,9 @@ export function Sidebar({ user }: SidebarProps) {
               ? pathname === "/jobs" ||
                 (pathname.startsWith("/jobs/") &&
                   !pathname.startsWith("/jobs/new"))
-              : pathname === item.href || pathname.startsWith(item.href + "/");
+              : item.href === "/gigs"
+                ? pathname === "/gigs" || pathname.startsWith("/gigs/")
+                : pathname === item.href || pathname.startsWith(item.href + "/");
           return (
             <Link
               key={item.href + item.label}

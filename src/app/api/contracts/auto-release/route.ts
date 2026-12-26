@@ -2,13 +2,17 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
 /**
- * Cron / scheduled job: auto-release contracts past review_deadline
- * when payment is escrowed and not disputed.
- * Secure with CRON_SECRET header.
+ * Cron: auto-release contracts past review_deadline when still escrowed and not disputed.
+ * Vercel Cron hits GET hourly. Protect with CRON_SECRET when set.
  */
 export async function POST(req: NextRequest) {
-  const secret = req.headers.get("authorization")?.replace("Bearer ", "");
-  if (process.env.CRON_SECRET && secret !== process.env.CRON_SECRET) {
+  const authHeader = req.headers.get("authorization") || "";
+  const cronHeader = req.headers.get("x-vercel-cron");
+  const secret = authHeader.replace(/^Bearer\s+/i, "");
+  const expected = process.env.CRON_SECRET;
+
+  // Allow Vercel Cron, or Bearer CRON_SECRET when configured
+  if (expected && secret !== expected && !cronHeader) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -102,6 +106,24 @@ export async function POST(req: NextRequest) {
           metadata: { auto_release: true, payout },
         },
       ]);
+
+      await supabase.rpc("create_notification", {
+        p_user_id: c.freelancer_id,
+        p_type: "payment_released",
+        p_title: "Payment auto-released",
+        p_body: `Review window ended. Payment for “${c.title}” was released to you.`,
+        p_data: { contract_id: c.id, auto_release: true },
+        p_link: `/contracts/${c.id}/receipt`,
+      });
+
+      await supabase.rpc("create_notification", {
+        p_user_id: c.client_id,
+        p_type: "general",
+        p_title: "Review window ended",
+        p_body: `Payment for “${c.title}” was released after the 2-day review window.`,
+        p_data: { contract_id: c.id, auto_release: true },
+        p_link: `/contracts/${c.id}`,
+      });
     }
 
     results.push({ id: c.id, ok: !upErr, error: upErr?.message });
