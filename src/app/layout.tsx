@@ -8,7 +8,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Qizq — Intelligent Freelancer Matching",
+  title: "Qizq - Intelligent Freelancer Matching",
   description:
     "Find the perfect match between skilled freelancers and clients, powered by intelligent matching.",
 };
