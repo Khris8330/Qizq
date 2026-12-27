@@ -2,9 +2,12 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Loader2, Plus, X } from "lucide-react";
+import { PayoutSection } from "@/components/settings/payout-section";
+import { PortfolioSection } from "./portfolio-section";
 
 interface ProfileData {
   full_name: string;
@@ -18,11 +21,28 @@ interface ProfileData {
   role: string;
 }
 
+interface PortfolioItem {
+  id: string;
+  title: string;
+  description: string | null;
+  image_url: string | null;
+  project_url: string | null;
+  skills_used: string[] | null;
+  is_featured: boolean | null;
+}
+
 interface Props {
   userId: string;
   email: string;
   initialProfile: ProfileData;
   initialCompletion: number;
+  payoutInitial: {
+    bank_code: string | null;
+    bank_name: string | null;
+    account_number: string | null;
+    account_name: string | null;
+  };
+  portfolioItems: PortfolioItem[];
 }
 
 const skillSuggestions = [
@@ -41,6 +61,16 @@ const skillSuggestions = [
   "Graphic Design",
   "Motion Design",
   "Product Design",
+];
+
+const clientHireCategories = [
+  "Web Development",
+  "Design & Creative",
+  "Writing & Content",
+  "Marketing",
+  "Mobile Apps",
+  "Video & Animation",
+  "Business Support",
 ];
 
 function computeCompletion(p: ProfileData) {
@@ -65,10 +95,17 @@ export function SettingsClient({
   userId,
   email,
   initialProfile,
+  payoutInitial,
+  portfolioItems,
 }: Props) {
   const router = useRouter();
   const [profile, setProfile] = useState<ProfileData>(initialProfile);
   const [skillInput, setSkillInput] = useState("");
+  const [hireCategories, setHireCategories] = useState<string[]>(
+    initialProfile.skills?.length && initialProfile.role === "client"
+      ? initialProfile.skills
+      : []
+  );
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{
     type: "success" | "error";
@@ -97,6 +134,12 @@ export function SettingsClient({
     );
   }
 
+  function toggleHireCategory(cat: string) {
+    setHireCategories((prev) =>
+      prev.includes(cat) ? prev.filter((c) => c !== cat) : [...prev, cat]
+    );
+  }
+
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
@@ -104,6 +147,9 @@ export function SettingsClient({
 
     const supabase = createClient();
     const profile_completion = computeCompletion(profile);
+
+    // Clients store preferred hire categories in skills array (simple reuse)
+    const skillsToSave = isFreelancer ? profile.skills : hireCategories;
 
     const { error } = await supabase.from("profiles").upsert({
       id: userId,
@@ -113,7 +159,7 @@ export function SettingsClient({
       hourly_rate: isFreelancer ? profile.hourly_rate : null,
       currency: profile.currency,
       bio: profile.bio,
-      skills: isFreelancer ? profile.skills : [],
+      skills: skillsToSave,
       availability: isFreelancer ? profile.availability : null,
       role: profile.role,
       profile_completion,
@@ -126,7 +172,6 @@ export function SettingsClient({
       return;
     }
 
-    // Keep auth metadata in sync so layout/sidebar pick up role after refresh
     await supabase.auth.updateUser({
       data: {
         full_name: profile.full_name,
@@ -219,7 +264,8 @@ export function SettingsClient({
                 ))}
               </div>
               <p className="mt-2 text-xs text-gray-400">
-                Changing role updates your navigation after save.
+                Changing role updates your navigation after save. Payout and
+                portfolio only apply to freelancers.
               </p>
             </div>
           </div>
@@ -278,7 +324,9 @@ export function SettingsClient({
                     type="number"
                     min={1}
                     value={profile.hourly_rate}
-                    onChange={(e) => update("hourly_rate", Number(e.target.value))}
+                    onChange={(e) =>
+                      update("hourly_rate", Number(e.target.value))
+                    }
                     className="mt-1.5 block w-full rounded-lg border border-gray-200 px-3.5 py-2.5 text-sm outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20"
                   />
                 </div>
@@ -417,8 +465,54 @@ export function SettingsClient({
           </section>
         )}
 
+        {!isFreelancer && (
+          <section className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
+            <h2 className="text-lg font-semibold text-gray-900">
+              Hiring preferences
+            </h2>
+            <p className="mt-1 text-sm text-gray-500">
+              Categories you usually hire for. Helps freelancers understand your
+              needs.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {clientHireCategories.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => toggleHireCategory(cat)}
+                  className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
+                    hireCategories.includes(cat)
+                      ? "bg-brand text-white"
+                      : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+            <div className="mt-5 rounded-lg border border-dashed border-gray-200 bg-gray-50 p-4">
+              <p className="text-sm font-medium text-gray-800">Ready to hire?</p>
+              <p className="mt-1 text-xs text-gray-500">
+                Post a job to receive proposals, or browse fixed-price gigs.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button type="button" size="sm" asChild>
+                  <Link href="/jobs/new">Post a job</Link>
+                </Button>
+                <Button type="button" size="sm" variant="outline" asChild>
+                  <Link href="/gigs">Browse gigs</Link>
+                </Button>
+              </div>
+            </div>
+          </section>
+        )}
+
         <div className="flex justify-end gap-3">
-          <Button type="button" variant="outline" onClick={() => router.push("/profile")}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => router.push("/profile")}
+          >
             View public profile
           </Button>
           <Button type="submit" disabled={saving}>
@@ -427,6 +521,14 @@ export function SettingsClient({
           </Button>
         </div>
       </form>
+
+      {/* Freelancer-only blocks — hide immediately when Client is selected */}
+      {isFreelancer && (
+        <>
+          <PayoutSection initial={payoutInitial} />
+          <PortfolioSection userId={userId} initialItems={portfolioItems} />
+        </>
+      )}
     </div>
   );
 }
