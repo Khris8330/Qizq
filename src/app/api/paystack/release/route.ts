@@ -36,9 +36,45 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Idempotent: already released → success, no second transfer
+    if (
+      contract.payment_status === "released" ||
+      contract.status === "completed"
+    ) {
+      return NextResponse.json({
+        ok: true,
+        alreadyReleased: true,
+        fee: contract.platform_fee_amount ?? null,
+        payout: contract.freelancer_payout_amount ?? null,
+        message: "Payment was already released for this contract.",
+      });
+    }
+
+    // Block release while disputed
+    if (contract.status === "disputed" || contract.disputed_at) {
+      return NextResponse.json(
+        {
+          error:
+            "This contract is in dispute. Payment cannot be released until the dispute is resolved.",
+        },
+        { status: 400 }
+      );
+    }
+
     if (contract.payment_status !== "escrowed") {
       return NextResponse.json(
         { error: "Payment must be in escrow before release" },
+        { status: 400 }
+      );
+    }
+
+    // Prefer normal delivery path; still allow if already in review-ready states
+    const allowedStatus = ["delivered", "active", "in_progress"];
+    if (contract.status && !allowedStatus.includes(contract.status)) {
+      return NextResponse.json(
+        {
+          error: `Cannot release while contract status is “${contract.status}”.`,
+        },
         { status: 400 }
       );
     }
@@ -134,7 +170,8 @@ export async function POST(req: NextRequest) {
 
     const now = new Date().toISOString();
 
-    await supabase
+    // Optimistic lock: only complete if still escrowed (blocks race with cron)
+    const { data: updatedRows, error: updateError } = await supabase
       .from("contracts")
       .update({
         payment_status: "released",
@@ -148,7 +185,27 @@ export async function POST(req: NextRequest) {
         completed_at: now,
         updated_at: now,
       })
-      .eq("id", contract.id);
+      .eq("id", contract.id)
+      .eq("payment_status", "escrowed")
+      .select("id");
+
+    if (updateError) {
+      console.error("Release update error:", updateError);
+      return NextResponse.json(
+        { error: "Could not update contract after transfer" },
+        { status: 500 }
+      );
+    }
+
+    if (!updatedRows?.length) {
+      // Another process (e.g. auto-release) won the race
+      return NextResponse.json({
+        ok: true,
+        alreadyReleased: true,
+        message:
+          "Payment was already released by another process. No duplicate payout was applied in-app.",
+      });
+    }
 
     await bumpEarnings(supabase, contract.freelancer_id, payout);
 
