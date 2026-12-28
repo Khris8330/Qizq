@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
+import { FaqSection } from "@/components/landing/faq-section";
 import {
   Briefcase,
   Search,
@@ -44,6 +45,12 @@ export default function LandingPage() {
             >
               Find Work
             </Link>
+            <Link
+              href="#faq"
+              className="text-sm font-medium text-gray-600 hover:text-brand"
+            >
+              FAQ
+            </Link>
           </nav>
           <div className="flex items-center gap-3">
             <Button variant="ghost" asChild>
@@ -84,7 +91,10 @@ export default function LandingPage() {
               </Button>
             </div>
             <p className="mt-4 text-sm text-gray-500">
-              Works in your browser today. Android app coming soon.
+              Works in your browser today. Android app coming soon.{" "}
+              <Link href="#faq" className="font-medium text-brand hover:underline">
+                Read the FAQ
+              </Link>
             </p>
           </div>
 
@@ -232,6 +242,8 @@ export default function LandingPage() {
           </div>
         </div>
       </section>
+
+      <FaqSection />
 
       {/* Footer */}
       <footer className="border-t border-gray-100 py-10">
