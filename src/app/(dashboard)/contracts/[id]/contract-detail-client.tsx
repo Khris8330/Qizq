@@ -32,6 +32,7 @@ export function ContractDetailClient({
   criteria: initialCriteria,
   userId,
   otherProfile,
+  hideFullPayment = false,
 }: {
   contract: Contract;
   criteria: Criterion[];
@@ -43,6 +44,8 @@ export function ContractDetailClient({
     paystack_recipient_code?: string | null;
     account_number?: string | null;
   } | null;
+  /** When true, full-contract fund/submit/release is hidden (use milestones UI). */
+  hideFullPayment?: boolean;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -401,6 +404,12 @@ export function ContractDetailClient({
             View receipt
           </Link>
         )}
+        {hideFullPayment && (
+          <p className="mt-3 text-sm text-gray-500">
+            This contract uses milestones. Fund and release each stage in the
+            Milestones section below.
+          </p>
+        )}
       </div>
 
       {paymentResult === "success" && (
@@ -433,7 +442,7 @@ export function ContractDetailClient({
               key={c.id}
               className="flex items-start gap-3 rounded-lg border border-gray-100 px-3 py-2"
             >
-              {isFreelancer && criteriaAccepted && contract.payment_status === "escrowed" && (
+              {isFreelancer && criteriaAccepted && contract.payment_status === "escrowed" && !hideFullPayment && (
                 <input
                   type="checkbox"
                   className="mt-1"
@@ -495,7 +504,8 @@ export function ContractDetailClient({
         </div>
       </section>
 
-      {isClient &&
+      {!hideFullPayment &&
+        isClient &&
         criteriaAccepted &&
         (contract.payment_status === "unpaid" || contract.payment_status === "pending") && (
           <section className="rounded-xl border border-brand/20 bg-brand/5 p-6">
@@ -513,7 +523,8 @@ export function ContractDetailClient({
           </section>
         )}
 
-      {isFreelancer &&
+      {!hideFullPayment &&
+        isFreelancer &&
         criteriaAccepted &&
         contract.payment_status === "escrowed" &&
         contract.status !== "delivered" &&
@@ -541,7 +552,10 @@ export function ContractDetailClient({
           </section>
         )}
 
-      {isClient && contract.status === "delivered" && contract.payment_status === "escrowed" && (
+      {!hideFullPayment &&
+        isClient &&
+        contract.status === "delivered" &&
+        contract.payment_status === "escrowed" && (
         <section className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm space-y-4">
           <h2 className="text-lg font-semibold text-gray-900">Review delivery</h2>
           {contract.delivery_notes && (
@@ -575,21 +589,9 @@ export function ContractDetailClient({
         </section>
       )}
 
-      {contract.payment_status === "released" && (
+      {contract.payment_status === "released" && !hideFullPayment && (
         <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-          Payment released
-          {contract.freelancer_payout_amount != null
-            ? `. Freelancer payout: ${symbol}${Number(
-                contract.freelancer_payout_amount
-              ).toLocaleString()}`
-            : ""}
-          {contract.platform_fee_amount != null
-            ? ` · Platform fee: ${symbol}${Number(contract.platform_fee_amount).toLocaleString()}`
-            : ""}
-          .{" "}
-          <Link href={`/contracts/${contract.id}/receipt`} className="font-medium underline">
-            View receipt
-          </Link>
+          Payment released. See the receipt for fee and payout details.
         </div>
       )}
     </div>
