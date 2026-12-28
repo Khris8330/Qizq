@@ -118,7 +118,8 @@ export function Sidebar({ user }: SidebarProps) {
               {user?.full_name || "User"}
             </p>
             <p className="truncate text-xs text-gray-500">
-              {isClient ? "Client" : user?.headline || "Freelancer"}
+              {isClient ? "Client" : "Freelancer"}
+              {user?.headline && !isClient ? ` · ${user.headline}` : ""}
               {user?.is_admin ? " · Admin" : ""}
             </p>
           </div>

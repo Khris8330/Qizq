@@ -115,6 +115,7 @@ export function SettingsClient({
   const completion = useMemo(() => computeCompletion(profile), [profile]);
   const isFreelancer = profile.role === "freelancer";
   const isAvailable = profile.availability === "available";
+  const roleChanged = profile.role !== initialProfile.role;
 
   function update<K extends keyof ProfileData>(key: K, value: ProfileData[K]) {
     setProfile((prev) => ({ ...prev, [key]: value }));
@@ -172,6 +173,7 @@ export function SettingsClient({
       return;
     }
 
+    // Keep auth metadata in sync so other clients see the same role
     await supabase.auth.updateUser({
       data: {
         full_name: profile.full_name,
@@ -181,17 +183,18 @@ export function SettingsClient({
 
     setMessage({
       type: "success",
-      text:
-        profile.role === initialProfile.role
-          ? "Profile saved successfully."
-          : "Profile saved. Reloading with your updated role…",
+      text: roleChanged
+        ? `Saved as ${profile.role}. Updating your navigation…`
+        : "Profile saved successfully.",
     });
     setSaving(false);
     router.refresh();
-    if (profile.role !== initialProfile.role) {
+
+    if (roleChanged) {
+      // Full navigation reload so sidebar + dashboard match the new role
       setTimeout(() => {
         window.location.href = "/dashboard";
-      }, 600);
+      }, 500);
     }
   }
 
@@ -233,6 +236,15 @@ export function SettingsClient({
           </div>
         )}
 
+        {roleChanged && !message && (
+          <div className="rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900">
+            You switched to <strong className="capitalize">{profile.role}</strong>.
+            Save to update the sidebar and dashboard. Existing contracts stay
+            under the same accounts; only the navigation and settings sections
+            change.
+          </div>
+        )}
+
         <section className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
           <h2 className="text-lg font-semibold text-gray-900">Account</h2>
           <div className="mt-4 space-y-4">
@@ -264,8 +276,8 @@ export function SettingsClient({
                 ))}
               </div>
               <p className="mt-2 text-xs text-gray-400">
-                Changing role updates your navigation after save. Payout and
-                portfolio only apply to freelancers.
+                Changing role updates navigation after save. Payout bank details
+                and portfolio only apply to freelancers.
               </p>
             </div>
           </div>
@@ -517,7 +529,7 @@ export function SettingsClient({
           </Button>
           <Button type="submit" disabled={saving}>
             {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-            Save changes
+            {roleChanged ? "Save and switch role" : "Save changes"}
           </Button>
         </div>
       </form>

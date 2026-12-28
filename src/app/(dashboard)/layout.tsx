@@ -47,32 +47,43 @@ export default async function DashboardLayout({
       .eq("id", user.id)
       .maybeSingle();
     profile = res.data;
-  } else if (
-    (metaRole && profile.role !== metaRole && !profile.role) ||
-    (!profile.full_name && metaName)
-  ) {
-    await supabase
-      .from("profiles")
-      .update({
-        role: profile.role || metaRole || "freelancer",
-        full_name: profile.full_name || metaName,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", user.id);
-    const res = await supabase
-      .from("profiles")
-      .select("full_name, headline, avatar_url, is_top_rated, role, is_admin")
-      .eq("id", user.id)
-      .maybeSingle();
-    profile = res.data;
+  } else {
+    // Profile row is source of truth for role. Only fill missing name from metadata.
+    // Do not overwrite a saved role with stale auth metadata.
+    const needsName = !profile.full_name && metaName;
+    const needsRole =
+      !profile.role &&
+      (metaRole === "client" || metaRole === "freelancer");
+
+    if (needsName || needsRole) {
+      await supabase
+        .from("profiles")
+        .update({
+          ...(needsRole ? { role: metaRole } : {}),
+          ...(needsName ? { full_name: metaName } : {}),
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", user.id);
+      const res = await supabase
+        .from("profiles")
+        .select("full_name, headline, avatar_url, is_top_rated, role, is_admin")
+        .eq("id", user.id)
+        .maybeSingle();
+      profile = res.data;
+    }
   }
+
+  const resolvedRole =
+    profile?.role === "client" || profile?.role === "freelancer"
+      ? profile.role
+      : metaRole || "freelancer";
 
   const sidebarUser = {
     full_name: profile?.full_name || metaName,
     headline: profile?.headline || null,
     avatar_url: profile?.avatar_url || null,
     is_top_rated: profile?.is_top_rated || null,
-    role: (profile?.role || metaRole || "freelancer") as string,
+    role: resolvedRole as string,
     is_admin: profile?.is_admin || false,
   };
 
