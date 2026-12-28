@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { redirect, notFound } from "next/navigation";
 import { ContractDetailClient } from "./contract-detail-client";
 import { ReviewForm } from "@/components/contracts/review-form";
+import { MilestonesSection } from "@/components/contracts/milestones-section";
 
 export default async function ContractDetailPage({
   params,
@@ -35,6 +36,12 @@ export default async function ContractDetailPage({
     .eq("contract_id", id)
     .order("sort_order", { ascending: true });
 
+  const { data: milestones } = await supabase
+    .from("contract_milestones")
+    .select("*")
+    .eq("contract_id", id)
+    .order("sort_order", { ascending: true });
+
   const otherId =
     contract.client_id === user.id ? contract.freelancer_id : contract.client_id;
 
@@ -53,6 +60,16 @@ export default async function ContractDetailPage({
     .eq("reviewer_id", user.id)
     .maybeSingle();
 
+  const criteriaAccepted =
+    contract.criteria_status === "accepted" ||
+    (contract.criteria_accepted_by_client &&
+      contract.criteria_accepted_by_freelancer);
+
+  const isClient = contract.client_id === user.id;
+  const isFreelancer = contract.freelancer_id === user.id;
+  const milestoneList = milestones || [];
+  const useMilestones = milestoneList.length > 0;
+
   return (
     <Suspense
       fallback={
@@ -65,7 +82,23 @@ export default async function ContractDetailPage({
           criteria={criteria || []}
           userId={user.id}
           otherProfile={otherProfile}
+          hideFullPayment={useMilestones}
         />
+        <div className="mx-auto max-w-3xl">
+          <MilestonesSection
+            contractId={contract.id}
+            contractAmount={Number(contract.amount)}
+            currency={contract.currency || "NGN"}
+            criteriaAccepted={!!criteriaAccepted}
+            contractDisputed={
+              contract.status === "disputed" || !!contract.disputed_at
+            }
+            userId={user.id}
+            isClient={isClient}
+            isFreelancer={isFreelancer}
+            initialMilestones={milestoneList}
+          />
+        </div>
         {contract.status === "completed" && otherProfile && (
           <div className="mx-auto max-w-3xl">
             <ReviewForm
