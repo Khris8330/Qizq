@@ -5,10 +5,10 @@ export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const reference = searchParams.get("reference") || searchParams.get("trxref");
   const contractIdParam = searchParams.get("contract_id");
+  const milestoneIdParam = searchParams.get("milestone_id");
 
   const origin =
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    new URL(req.url).origin;
+    process.env.NEXT_PUBLIC_SITE_URL || new URL(req.url).origin;
 
   const contractsListUrl = `${origin}/contracts`;
 
@@ -43,9 +43,9 @@ export async function GET(req: NextRequest) {
     }
 
     const metaContractId =
-      contractIdParam ||
-      tx.metadata?.contract_id ||
-      null;
+      contractIdParam || tx.metadata?.contract_id || null;
+    const metaMilestoneId =
+      milestoneIdParam || tx.metadata?.milestone_id || null;
 
     const supabase = await createClient();
     const {
@@ -54,7 +54,9 @@ export async function GET(req: NextRequest) {
 
     let query = supabase
       .from("contracts")
-      .select("id, client_id, freelancer_id, amount, currency, title, payment_status");
+      .select(
+        "id, client_id, freelancer_id, amount, currency, title, payment_status"
+      );
 
     if (metaContractId) {
       query = query.eq("id", metaContractId);
@@ -72,7 +74,88 @@ export async function GET(req: NextRequest) {
       return NextResponse.redirect(`${contractsListUrl}?payment=forbidden`);
     }
 
-    if (contract.payment_status !== "escrowed" && contract.payment_status !== "released") {
+    // Milestone funding
+    if (metaMilestoneId) {
+      const { data: milestone } = await supabase
+        .from("contract_milestones")
+        .select("*")
+        .eq("id", metaMilestoneId)
+        .eq("contract_id", contract.id)
+        .maybeSingle();
+
+      if (!milestone) {
+        return NextResponse.redirect(`${contractsListUrl}?payment=not_found`);
+      }
+
+      if (
+        milestone.payment_status !== "escrowed" &&
+        milestone.payment_status !== "released"
+      ) {
+        await supabase
+          .from("contract_milestones")
+          .update({
+            payment_status: "escrowed",
+            status: "active",
+            paystack_reference: reference,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", milestone.id);
+
+        await supabase.from("transactions").insert({
+          contract_id: contract.id,
+          user_id: contract.client_id,
+          counterparty_id: contract.freelancer_id,
+          type: "escrow_fund",
+          amount: Number(milestone.amount),
+          currency: contract.currency || "NGN",
+          status: "completed",
+          description: `Escrow funded for milestone “${milestone.title}”`,
+          paystack_reference: reference,
+          metadata: {
+            milestone_id: milestone.id,
+            paystack_amount: tx.amount,
+            channel: tx.channel,
+          },
+        });
+
+        await supabase.rpc("create_notification", {
+          p_user_id: contract.freelancer_id,
+          p_type: "escrow_funded",
+          p_title: "Milestone funded",
+          p_body: `“${milestone.title}” on “${contract.title}” is funded.`,
+          p_data: {
+            contract_id: contract.id,
+            milestone_id: milestone.id,
+          },
+          p_link: `/contracts/${contract.id}`,
+        });
+
+        // Parent contract at least active if any milestone funded
+        if (contract.payment_status !== "released") {
+          await supabase
+            .from("contracts")
+            .update({
+              status: "active",
+              payment_status:
+                contract.payment_status === "released"
+                  ? "released"
+                  : "escrowed",
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", contract.id);
+        }
+      }
+
+      return NextResponse.redirect(
+        `${origin}/contracts/${contract.id}?payment=success&milestone=${milestone.id}`
+      );
+    }
+
+    // Full-contract funding (legacy / no milestones)
+    if (
+      contract.payment_status !== "escrowed" &&
+      contract.payment_status !== "released"
+    ) {
       await supabase
         .from("contracts")
         .update({
@@ -101,7 +184,6 @@ export async function GET(req: NextRequest) {
         },
       });
 
-      // Notify freelancer that escrow is funded
       await supabase.rpc("create_notification", {
         p_user_id: contract.freelancer_id,
         p_type: "escrow_funded",

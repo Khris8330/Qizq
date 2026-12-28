@@ -14,6 +14,7 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json();
     const contractId = body?.contractId as string | undefined;
+    const milestoneId = body?.milestoneId as string | undefined;
 
     if (!contractId) {
       return NextResponse.json({ error: "contractId is required" }, { status: 400 });
@@ -36,16 +37,71 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (contract.payment_status === "escrowed" || contract.payment_status === "released") {
-      return NextResponse.json(
-        { error: "This contract is already funded" },
-        { status: 400 }
-      );
+    let amount = Number(contract.amount);
+    let payLabel = contract.title;
+    let milestone: {
+      id: string;
+      title: string;
+      amount: number;
+      payment_status: string;
+    } | null = null;
+
+    if (milestoneId) {
+      const { data: ms, error: msErr } = await supabase
+        .from("contract_milestones")
+        .select("id, title, amount, payment_status, contract_id")
+        .eq("id", milestoneId)
+        .single();
+
+      if (msErr || !ms || ms.contract_id !== contractId) {
+        return NextResponse.json({ error: "Milestone not found" }, { status: 404 });
+      }
+
+      if (ms.payment_status === "escrowed" || ms.payment_status === "released") {
+        return NextResponse.json(
+          { error: "This milestone is already funded" },
+          { status: 400 }
+        );
+      }
+
+      amount = Number(ms.amount);
+      payLabel = `${contract.title} · ${ms.title}`;
+      milestone = {
+        id: ms.id,
+        title: ms.title,
+        amount,
+        payment_status: ms.payment_status,
+      };
+    } else {
+      // Full-contract fund only when no milestones, or as legacy path
+      const { count } = await supabase
+        .from("contract_milestones")
+        .select("id", { count: "exact", head: true })
+        .eq("contract_id", contractId);
+
+      if ((count || 0) > 0) {
+        return NextResponse.json(
+          {
+            error:
+              "This contract uses milestones. Fund each milestone separately.",
+          },
+          { status: 400 }
+        );
+      }
+
+      if (
+        contract.payment_status === "escrowed" ||
+        contract.payment_status === "released"
+      ) {
+        return NextResponse.json(
+          { error: "This contract is already funded" },
+          { status: 400 }
+        );
+      }
     }
 
-    const amount = Number(contract.amount);
     if (!amount || amount <= 0) {
-      return NextResponse.json({ error: "Invalid contract amount" }, { status: 400 });
+      return NextResponse.json({ error: "Invalid amount" }, { status: 400 });
     }
 
     const secretKey = process.env.PAYSTACK_SECRET_KEY;
@@ -56,7 +112,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Paystack amounts are in the smallest currency unit (kobo for NGN)
     const currency = (contract.currency || "NGN").toUpperCase();
     const amountInMinor = Math.round(amount * 100);
 
@@ -65,34 +120,37 @@ export async function POST(req: NextRequest) {
       process.env.NEXT_PUBLIC_SITE_URL ||
       "http://localhost:3000";
 
-    const reference = `qizq_${contract.id.replace(/-/g, "").slice(0, 12)}_${Date.now()}`;
+    const reference = milestone
+      ? `qizq_ms_${milestone.id.replace(/-/g, "").slice(0, 10)}_${Date.now()}`
+      : `qizq_${contract.id.replace(/-/g, "").slice(0, 12)}_${Date.now()}`;
 
-    const paystackRes = await fetch("https://api.paystack.co/transaction/initialize", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${secretKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        email: user.email,
-        amount: amountInMinor,
-        currency,
-        reference,
-        callback_url: `${origin}/api/paystack/verify?contract_id=${contract.id}`,
-        metadata: {
-          contract_id: contract.id,
-          client_id: user.id,
-          title: contract.title,
-          custom_fields: [
-            {
-              display_name: "Contract",
-              variable_name: "contract_title",
-              value: contract.title,
-            },
-          ],
+    const callbackQs = milestone
+      ? `contract_id=${contract.id}&milestone_id=${milestone.id}`
+      : `contract_id=${contract.id}`;
+
+    const paystackRes = await fetch(
+      "https://api.paystack.co/transaction/initialize",
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${secretKey}`,
+          "Content-Type": "application/json",
         },
-      }),
-    });
+        body: JSON.stringify({
+          email: user.email,
+          amount: amountInMinor,
+          currency,
+          reference,
+          callback_url: `${origin}/api/paystack/verify?${callbackQs}`,
+          metadata: {
+            contract_id: contract.id,
+            milestone_id: milestone?.id || null,
+            client_id: user.id,
+            title: payLabel,
+          },
+        }),
+      }
+    );
 
     const paystackData = await paystackRes.json();
 
@@ -107,14 +165,23 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Store reference so we can match on verify
-    await supabase
-      .from("contracts")
-      .update({
-        paystack_reference: reference,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", contract.id);
+    if (milestone) {
+      await supabase
+        .from("contract_milestones")
+        .update({
+          paystack_reference: reference,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", milestone.id);
+    } else {
+      await supabase
+        .from("contracts")
+        .update({
+          paystack_reference: reference,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", contract.id);
+    }
 
     return NextResponse.json({
       authorization_url: paystackData.data.authorization_url,
