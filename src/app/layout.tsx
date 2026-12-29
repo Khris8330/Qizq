@@ -8,9 +8,12 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Qizq - Intelligent Freelancer Matching",
+  title: "Giggi — Safer freelance work with escrow",
   description:
-    "Find the perfect match between skilled freelancers and clients, powered by intelligent matching.",
+    "Hire and get hired with clear completion criteria, escrow, and Paystack payouts. Giggi helps clients and freelancers finish work with less friction.",
+  icons: {
+    icon: "/favicon.svg",
+  },
 };
 
 export default function RootLayout({

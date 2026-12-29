@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect width="32" height="32" rx="7" ry="7" fill="#2B08A2"/>
+  <text
+    x="16"
+    y="17"
+    dominant-baseline="middle"
+    text-anchor="middle"
+    fill="#FFFFFF"
+    font-family="Inter, system-ui, -apple-system, sans-serif"
+    font-weight="700"
+    font-size="14"
+    letter-spacing="-0.04em"
+  >gg</text>
+</svg>

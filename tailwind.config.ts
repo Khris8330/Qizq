@@ -11,10 +11,10 @@ const config: Config = {
     extend: {
       colors: {
         brand: {
-          DEFAULT: "#4A1C8C",
-          hover: "#3A1670",
-          soft: "#EDE4F7",
-          dark: "#12081F",
+          DEFAULT: "#2B08A2",
+          hover: "#230686",
+          soft: "#EDE9FA",
+          dark: "#0F052E",
         },
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",

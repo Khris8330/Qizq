@@ -28,7 +28,6 @@ const categories = [
 export default function LandingPage() {
   return (
     <div className="min-h-screen bg-white">
-      {/* Navigation */}
       <header className="border-b border-gray-100">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6">
           <Logo size="md" />
@@ -63,7 +62,6 @@ export default function LandingPage() {
         </div>
       </header>
 
-      {/* Hero */}
       <section className="relative overflow-hidden">
         <div className="mx-auto grid max-w-7xl gap-12 px-6 py-20 lg:grid-cols-2 lg:items-center">
           <div>
@@ -72,7 +70,7 @@ export default function LandingPage() {
               <span className="text-brand">escrow and clear criteria</span>
             </h1>
             <p className="mt-6 text-lg text-gray-600">
-              Qizq helps clients and freelancers agree on scope, fund work in
+              Giggi helps clients and freelancers agree on scope, fund work in
               escrow, and release payment when the job is done. Built for trust,
               with Paystack and NGN support.
             </p>
@@ -131,19 +129,16 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* App coming soon */}
       <section className="border-t border-gray-100 bg-gray-50/80 py-14">
         <div className="mx-auto flex max-w-7xl flex-col items-center gap-6 px-6 text-center md:flex-row md:text-left">
           <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-brand/10 text-brand">
             <Smartphone className="h-7 w-7" />
           </div>
           <div className="flex-1">
-            <h2 className="text-xl font-bold text-gray-900">
-              Get the Qizq app
-            </h2>
+            <h2 className="text-xl font-bold text-gray-900">Get the Giggi app</h2>
             <p className="mt-1 text-sm text-gray-600">
               The Android app is coming soon on Google Play. Until then, use
-              Qizq in your mobile or desktop browser. Same account, escrow, and
+              Giggi in your mobile or desktop browser. Same account, escrow, and
               contracts.
             </p>
           </div>
@@ -152,14 +147,6 @@ export default function LandingPage() {
               className="inline-flex cursor-default items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-500 shadow-sm"
               title="Google Play listing is not live yet"
             >
-              <svg
-                className="h-5 w-5"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-                aria-hidden
-              >
-                <path d="M3.6 2.9l10.1 9.1L3.6 21.1A1.5 1.5 0 013 19.9V4.1c0-.7.4-1.1.6-1.2zm12.2 9.7l2.5 2.3c.7.6.7 1.7 0 2.3l-2.2 2-3.4-3.1 3.1-3.5zm1.4-4.1l-2.3 2.1-3.1-2.8 3.5-3.1c.6-.5 1.5-.4 2 .2l-.1 3.6zM4.9 3.8L13 11.1 4.9 18.4V3.8z" />
-              </svg>
               Google Play · Coming soon
             </span>
             <Button variant="outline" size="sm" asChild>
@@ -169,7 +156,6 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Categories */}
       <section className="border-t border-gray-100 py-16">
         <div className="mx-auto max-w-7xl px-6">
           <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-500">
@@ -193,7 +179,6 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* How it works */}
       <section className="border-t border-gray-100 bg-gray-50/50 py-20">
         <div className="mx-auto max-w-7xl px-6">
           <h2 className="text-center text-2xl font-bold text-gray-900">
@@ -245,12 +230,11 @@ export default function LandingPage() {
 
       <FaqSection />
 
-      {/* Footer */}
       <footer className="border-t border-gray-100 py-10">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-6 md:flex-row">
           <Logo size="sm" />
           <p className="text-sm text-gray-500">
-            © {new Date().getFullYear()} Qizq. All rights reserved. Android app
+            © {new Date().getFullYear()} Giggi. All rights reserved. Android app
             coming soon.
           </p>
         </div>
