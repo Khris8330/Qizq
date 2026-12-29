@@ -20,15 +20,22 @@ const skillSuggestions = [
   "Webflow",
 ];
 
+/** Must match jobs_experience_level_check: entry | intermediate | expert */
+const EXPERIENCE_LEVELS = [
+  { value: "entry", label: "Entry Level" },
+  { value: "intermediate", label: "Intermediate" },
+  { value: "expert", label: "Expert" },
+] as const;
+
 export function PostJobClient({ userId }: { userId: string }) {
   const router = useRouter();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [budgetMin, setBudgetMin] = useState(500);
-  const [budgetMax, setBudgetMax] = useState(1500);
-  const [currency, setCurrency] = useState("USD");
+  const [budgetMin, setBudgetMin] = useState(50000);
+  const [budgetMax, setBudgetMax] = useState(150000);
+  const [currency, setCurrency] = useState("NGN");
   const [budgetType, setBudgetType] = useState<"fixed" | "hourly">("fixed");
-  const [experienceLevel, setExperienceLevel] = useState("Intermediate");
+  const [experienceLevel, setExperienceLevel] = useState("intermediate");
   const [duration, setDuration] = useState("2–4 weeks");
   const [skills, setSkills] = useState<string[]>([]);
   const [skillInput, setSkillInput] = useState("");
@@ -188,8 +195,8 @@ export function PostJobClient({ userId }: { userId: string }) {
                 onChange={(e) => setCurrency(e.target.value)}
                 className="mt-1.5 block w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
               >
-                <option value="USD">USD</option>
                 <option value="NGN">NGN</option>
+                <option value="USD">USD</option>
               </select>
             </div>
           </div>
@@ -202,9 +209,11 @@ export function PostJobClient({ userId }: { userId: string }) {
                 onChange={(e) => setExperienceLevel(e.target.value)}
                 className="mt-1.5 block w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
               >
-                <option>Entry Level</option>
-                <option>Intermediate</option>
-                <option>Expert</option>
+                {EXPERIENCE_LEVELS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
               </select>
             </div>
             <div>
