@@ -6,11 +6,11 @@ import { cn } from "@/lib/utils";
 
 const faqs: { q: string; a: string }[] = [
   {
-    q: "What is Qizq?",
-    a: "Qizq is a freelance marketplace focused on trust. Clients and freelancers agree on clear completion criteria, the client funds escrow, work is delivered, and payment is released when the job is approved (or after the review window).",
+    q: "What is Giggi?",
+    a: "Giggi is a freelance marketplace focused on trust. Clients and freelancers agree on clear completion criteria, the client funds escrow, work is delivered, and payment is released when the job is approved (or after the review window).",
   },
   {
-    q: "Who is Qizq for?",
+    q: "Who is Giggi for?",
     a: "Clients who need to hire for projects, and freelancers who want safer paid work. You choose a role when you sign up and can switch later in Settings.",
   },
   {
@@ -26,7 +26,7 @@ const faqs: { q: string; a: string }[] = [
     a: "Freelancers apply to open jobs with a proposal. The client reviews proposals, messages if needed, and hires the person they want. Hiring creates a contract.",
   },
   {
-    q: "What is a contract on Qizq?",
+    q: "What is a contract on Giggi?",
     a: "A contract is the agreement for a specific job between one client and one freelancer. It holds the amount, status, completion criteria, escrow state, and later the receipt after release.",
   },
   {
@@ -35,7 +35,7 @@ const faqs: { q: string; a: string }[] = [
   },
   {
     q: "How does escrow work?",
-    a: "After the contract is set up, the client pays the agreed amount into escrow via Paystack. Qizq holds that payment status in the platform until the work is approved, auto-released after review, or resolved through a dispute.",
+    a: "After the contract is set up, the client pays the agreed amount into escrow via Paystack. Giggi holds that payment status in the platform until the work is approved, auto-released after review, or resolved through a dispute.",
   },
   {
     q: "How do I fund a contract?",
@@ -43,11 +43,11 @@ const faqs: { q: string; a: string }[] = [
   },
   {
     q: "What is the platform fee?",
-    a: "Qizq charges 10% when payment is released to the freelancer. The freelancer receives about 90% of the contract amount. The fee is recorded on the contract and in transaction history.",
+    a: "Giggi charges 10% when payment is released to the freelancer. The freelancer receives about 90% of the contract amount. The fee is recorded on the contract and in transaction history.",
   },
   {
     q: "How does the freelancer get paid?",
-    a: "Freelancers add payout bank details in Settings. When the client releases payment (or auto-release runs), Qizq sends the net amount via Paystack transfer. Pending transfers appear on the Earnings page until Paystack completes them.",
+    a: "Freelancers add payout bank details in Settings. When the client releases payment (or auto-release runs), Giggi sends the net amount via Paystack transfer. Pending transfers appear on the Earnings page until Paystack completes them.",
   },
   {
     q: "What is the 2-day review window?",
@@ -55,7 +55,7 @@ const faqs: { q: string; a: string }[] = [
   },
   {
     q: "What is auto-release?",
-    a: "If the client does not act before the review deadline and the contract is still delivered, in escrow, and not disputed, Qizq can release payment automatically on a daily schedule. The freelancer is notified when that happens.",
+    a: "If the client does not act before the review deadline and the contract is still delivered, in escrow, and not disputed, Giggi can release payment automatically on a daily schedule. The freelancer is notified when that happens.",
   },
   {
     q: "How do disputes work?",
@@ -74,12 +74,12 @@ const faqs: { q: string; a: string }[] = [
     a: "Jobs are client-posted projects that freelancers apply to with proposals. Gigs are freelancer-listed services clients can browse. Full gig checkout into escrow may expand over time; messaging and discovery are available on gigs today.",
   },
   {
-    q: "What currency and payment provider does Qizq use?",
+    q: "What currency and payment provider does Giggi use?",
     a: "Payments are built around Paystack, with strong support for NGN. USD may appear in some profile fields, but escrow and payouts follow the Paystack flow configured for the platform.",
   },
   {
     q: "Is there a mobile app?",
-    a: "Qizq works in your mobile or desktop browser today. An Android app on Google Play is coming soon. Your same account will apply when the app ships.",
+    a: "Giggi works in your mobile or desktop browser today. An Android app on Google Play is coming soon. Your same account will apply when the app ships.",
   },
   {
     q: "How do reviews work?",
@@ -97,7 +97,7 @@ export function FaqSection() {
           Frequently asked questions
         </h2>
         <p className="mt-2 text-center text-gray-500">
-          Straight answers about escrow, roles, fees, and how Qizq works.
+          Straight answers about escrow, roles, fees, and how Giggi works.
         </p>
 
         <div className="mt-10 divide-y divide-gray-100 rounded-xl border border-gray-100 bg-white shadow-sm">
