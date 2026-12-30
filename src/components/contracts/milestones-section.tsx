@@ -24,7 +24,6 @@ export function MilestonesSection({
   currency,
   criteriaAccepted,
   contractDisputed,
-  userId,
   isClient,
   isFreelancer,
   initialMilestones,
@@ -54,11 +53,19 @@ export function MilestonesSection({
     [milestones]
   );
   const hasMilestones = milestones.length > 0;
-  const canEditPlan = milestones.every(
-    (m) => m.payment_status === "unpaid" || m.payment_status === "pending"
-  );
+  const canEditPlan =
+    isClient &&
+    milestones.every(
+      (m) => m.payment_status === "unpaid" || m.payment_status === "pending"
+    );
+
+  // Freelancer only sees milestones after the client has created at least one
+  if (isFreelancer && !hasMilestones) {
+    return null;
+  }
 
   async function addMilestone() {
+    if (!isClient) return;
     const t = title.trim();
     const a = Number(amount);
     if (!t || !a || a <= 0) {
@@ -101,6 +108,7 @@ export function MilestonesSection({
   }
 
   async function removeMilestone(id: string) {
+    if (!isClient) return;
     const m = milestones.find((x) => x.id === id);
     if (!m || m.payment_status !== "unpaid") {
       setError("Only unpaid milestones can be removed");
@@ -219,10 +227,9 @@ export function MilestonesSection({
     <section className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
       <h2 className="text-lg font-semibold text-gray-900">Milestones</h2>
       <p className="mt-1 text-sm text-gray-500">
-        Optional. Split the {symbol}
-        {contractAmount.toLocaleString()} contract into stages. Fund and release
-        each milestone separately (10% fee on each release). If you add any
-        milestones, use them instead of a single full-contract payment.
+        {isClient
+          ? `Optional. Split the ${symbol}${contractAmount.toLocaleString()} contract into stages. Fund and release each milestone separately (10% fee on each release). Leave empty to use a single full-contract payment.`
+          : "Payment stages set by the client. Fund stages appear when the client funds them."}
       </p>
 
       {error && (
@@ -266,7 +273,7 @@ export function MilestonesSection({
                 )}
               </div>
               <div className="flex flex-wrap gap-2">
-                {canEditPlan && (isClient || isFreelancer) && (
+                {canEditPlan && (
                   <button
                     type="button"
                     onClick={() => removeMilestone(m.id)}
@@ -341,7 +348,7 @@ export function MilestonesSection({
         ))}
       </ul>
 
-      {milestones.length === 0 && (
+      {isClient && milestones.length === 0 && (
         <p className="mt-3 text-sm text-gray-500">
           No milestones yet. Add 2 or more to split payment, or leave empty to
           fund the full contract amount in one payment.
@@ -365,7 +372,7 @@ export function MilestonesSection({
         </p>
       )}
 
-      {canEditPlan && (isClient || isFreelancer) && criteriaAccepted && (
+      {canEditPlan && criteriaAccepted && (
         <div className="mt-4 flex flex-col gap-2 sm:flex-row">
           <input
             value={title}
@@ -388,7 +395,7 @@ export function MilestonesSection({
         </div>
       )}
 
-      {!criteriaAccepted && (
+      {isClient && !criteriaAccepted && (
         <p className="mt-3 text-xs text-gray-400">
           Accept completion criteria before adding or funding milestones.
         </p>
