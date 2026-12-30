@@ -164,7 +164,7 @@ export async function releaseEscrowPayout(
       .eq("id", contract.freelancer_id);
   }
 
-  const transferRef = `giggy_${isAuto ? "auto" : "rel"}_${contract.id
+  const transferRef = `giggi_${isAuto ? "auto" : "rel"}_${contract.id
     .replace(/-/g, "")
     .slice(0, 10)}_${Date.now()}`;
   const amountKobo = Math.round(payout * 100);
@@ -179,7 +179,7 @@ export async function releaseEscrowPayout(
       source: "balance",
       amount: amountKobo,
       recipient: recipientCode,
-      reason: `Giggy contract: ${title}`,
+      reason: `Giggi contract: ${title}`,
       reference: transferRef,
     }),
   });
