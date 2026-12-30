@@ -72,7 +72,7 @@ export default async function ReceiptPage({
         <div className="flex items-start justify-between gap-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-brand">
-              Giggy receipt
+              Giggi receipt
             </p>
             <h1 className="mt-1 text-xl font-bold text-gray-900">
               {contract.title}
