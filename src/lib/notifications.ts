@@ -12,9 +12,17 @@ export type NotificationType =
   | "criteria_accepted"
   | "general";
 
+export type EmailTemplateKey =
+  | "hired"
+  | "escrow_funded"
+  | "submitted_for_review"
+  | "payment_released"
+  | "dispute_opened";
+
 /**
  * Create an in-app notification for a user.
  * Uses a SECURITY DEFINER RPC so any authenticated user can notify a counterparty.
+ * Optionally triggers a server email via /api/notify when emailTemplate is set.
  */
 export async function notifyUser(opts: {
   userId: string;
@@ -23,6 +31,12 @@ export async function notifyUser(opts: {
   body?: string;
   link?: string;
   data?: Record<string, unknown>;
+  emailTemplate?: EmailTemplateKey;
+  emailVars?: {
+    jobTitle?: string;
+    amountLabel?: string;
+    extraNote?: string;
+  };
 }) {
   const supabase = createClient();
   const { error } = await supabase.rpc("create_notification", {
@@ -35,5 +49,26 @@ export async function notifyUser(opts: {
   });
   if (error) {
     console.error("notifyUser failed:", error.message);
+  }
+
+  if (opts.emailTemplate) {
+    try {
+      await fetch("/api/notify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userId: opts.userId,
+          type: opts.type,
+          title: opts.title,
+          body: opts.body,
+          link: opts.link,
+          data: opts.data,
+          emailTemplate: opts.emailTemplate,
+          emailVars: opts.emailVars,
+        }),
+      });
+    } catch (err) {
+      console.error("notifyUser email trigger failed:", err);
+    }
   }
 }
