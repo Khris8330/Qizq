@@ -10,7 +10,7 @@ function siteUrl() {
 }
 
 function fromAddress() {
-  return process.env.EMAIL_FROM || "Giggy <onboarding@resend.com>";
+  return process.env.EMAIL_FROM || "Giggi <onboarding@resend.com>";
 }
 
 function getResend() {
@@ -48,7 +48,7 @@ function shell(opts: {
         <table role="presentation" width="100%" style="max-width:560px;background:#ffffff;border-radius:12px;overflow:hidden;">
           <tr>
             <td style="background:${BRAND};padding:20px 24px;">
-              <span style="color:#fff;font-size:20px;font-weight:700;letter-spacing:-0.02em;">Giggy</span>
+              <span style="color:#fff;font-size:20px;font-weight:700;letter-spacing:-0.02em;">Giggi</span>
             </td>
           </tr>
           <tr>
@@ -60,7 +60,7 @@ function shell(opts: {
           </tr>
           <tr>
             <td style="padding:8px 24px 24px;font-size:12px;color:#9ca3af;">
-              You received this because of activity on Giggy. Open the app for full details.
+              You received this because of activity on Giggi. Open the app for full details.
             </td>
           </tr>
         </table>
@@ -155,12 +155,12 @@ function buildTemplate(
       };
     default:
       return {
-        subject: "Giggy update",
+        subject: "Giggi update",
         html: shell({
-          preheader: "Update from Giggy",
+          preheader: "Update from Giggi",
           title: "Update",
-          bodyHtml: "<p>You have a new update on Giggy.</p>",
-          ctaLabel: "Open Giggy",
+          bodyHtml: "<p>You have a new update on Giggi.</p>",
+          ctaLabel: "Open Giggi",
           ctaHref: siteUrl(),
         }),
       };
