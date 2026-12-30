@@ -154,6 +154,8 @@ export function JobDetailClient({
           body: `A client hired you for “${job.title}”. Open the contract to set completion criteria.`,
           link: `/contracts/${contract.id}`,
           data: { contract_id: contract.id, job_id: job.id },
+          emailTemplate: "hired",
+          emailVars: { jobTitle: job.title },
         });
         setActing(null);
         router.push(`/contracts/${contract.id}`);
