@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { notifyServer } from "@/lib/notify-server";
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
@@ -74,6 +75,8 @@ export async function GET(req: NextRequest) {
       return NextResponse.redirect(`${contractsListUrl}?payment=forbidden`);
     }
 
+    const symbol = (contract.currency || "NGN") === "NGN" ? "₦" : "$";
+
     // Milestone funding
     if (metaMilestoneId) {
       const { data: milestone } = await supabase
@@ -118,19 +121,23 @@ export async function GET(req: NextRequest) {
           },
         });
 
-        await supabase.rpc("create_notification", {
-          p_user_id: contract.freelancer_id,
-          p_type: "escrow_funded",
-          p_title: "Milestone funded",
-          p_body: `“${milestone.title}” on “${contract.title}” is funded.`,
-          p_data: {
+        await notifyServer(supabase, {
+          userId: contract.freelancer_id,
+          type: "escrow_funded",
+          title: "Milestone funded",
+          body: `“${milestone.title}” on “${contract.title}” is funded.`,
+          data: {
             contract_id: contract.id,
             milestone_id: milestone.id,
           },
-          p_link: `/contracts/${contract.id}`,
+          link: `/contracts/${contract.id}`,
+          emailTemplate: "escrow_funded",
+          emailVars: {
+            jobTitle: `${contract.title} (${milestone.title})`,
+            amountLabel: `${symbol}${Number(milestone.amount).toLocaleString()}`,
+          },
         });
 
-        // Parent contract at least active if any milestone funded
         if (contract.payment_status !== "released") {
           await supabase
             .from("contracts")
@@ -184,13 +191,18 @@ export async function GET(req: NextRequest) {
         },
       });
 
-      await supabase.rpc("create_notification", {
-        p_user_id: contract.freelancer_id,
-        p_type: "escrow_funded",
-        p_title: "Escrow funded",
-        p_body: `“${contract.title}” is funded. You can start work.`,
-        p_data: { contract_id: contract.id },
-        p_link: `/contracts/${contract.id}`,
+      await notifyServer(supabase, {
+        userId: contract.freelancer_id,
+        type: "escrow_funded",
+        title: "Escrow funded",
+        body: `“${contract.title}” is funded. You can start work.`,
+        data: { contract_id: contract.id },
+        link: `/contracts/${contract.id}`,
+        emailTemplate: "escrow_funded",
+        emailVars: {
+          jobTitle: contract.title || "your contract",
+          amountLabel: `${symbol}${Number(contract.amount).toLocaleString()}`,
+        },
       });
     }
 
