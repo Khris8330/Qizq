@@ -3,6 +3,8 @@
  * Used by client release and auto-release cron.
  */
 
+import { notifyServer } from "@/lib/notify-server";
+
 export const FEE_PERCENT = 10;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -81,6 +83,8 @@ export async function releaseEscrowPayout(
   const currency = contract.currency || "NGN";
   const title = contract.title || "Contract";
   const isAuto = options.source === "auto";
+  const symbol = currency === "NGN" ? "₦" : "$";
+  const amountLabel = `${symbol}${payout.toLocaleString()}`;
 
   const { data: freelancer } = await supabase
     .from("profiles")
@@ -155,7 +159,7 @@ export async function releaseEscrowPayout(
       source: "balance",
       amount: amountKobo,
       recipient: recipientCode,
-      reason: `Qizq contract: ${title}`,
+      reason: `Giggy contract: ${title}`,
       reference: transferRef,
     }),
   });
@@ -256,25 +260,33 @@ export async function releaseEscrowPayout(
     },
   ]);
 
-  await supabase.rpc("create_notification", {
-    p_user_id: contract.freelancer_id,
-    p_type: "payment_released",
-    p_title: isAuto ? "Payment auto-released" : "Payment released",
-    p_body: isAuto
+  await notifyServer(supabase, {
+    userId: contract.freelancer_id,
+    type: "payment_released",
+    title: isAuto ? "Payment auto-released" : "Payment released",
+    body: isAuto
       ? `Review window ended. Payment for “${title}” was released to you.`
       : `Payment for “${title}” was released to you.`,
-    p_data: { contract_id: contract.id, payout, auto_release: isAuto },
-    p_link: `/contracts/${contract.id}/receipt`,
+    data: { contract_id: contract.id, payout, auto_release: isAuto },
+    link: `/contracts/${contract.id}/receipt`,
+    emailTemplate: "payment_released",
+    emailVars: {
+      jobTitle: title,
+      amountLabel,
+      extraNote: isAuto
+        ? "The 2-day review window ended with no client action, so payment was released automatically."
+        : "Funds are on the way to your payout account (after the platform fee).",
+    },
   });
 
   if (isAuto) {
-    await supabase.rpc("create_notification", {
-      p_user_id: contract.client_id,
-      p_type: "general",
-      p_title: "Review window ended",
-      p_body: `Payment for “${title}” was released after the 2-day review window.`,
-      p_data: { contract_id: contract.id, auto_release: true },
-      p_link: `/contracts/${contract.id}`,
+    await notifyServer(supabase, {
+      userId: contract.client_id,
+      type: "general",
+      title: "Review window ended",
+      body: `Payment for “${title}” was released after the 2-day review window.`,
+      data: { contract_id: contract.id, auto_release: true },
+      link: `/contracts/${contract.id}`,
     });
   }
 
