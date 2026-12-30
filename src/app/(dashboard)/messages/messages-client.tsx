@@ -4,7 +4,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { Loader2, MessageSquare, Send } from "lucide-react";
+import { Loader2, MessageSquare, Paperclip, Send, FileText } from "lucide-react";
+import {
+  uploadAttachmentFile,
+  insertAttachmentRow,
+  getSignedAttachmentUrl,
+  validateAttachmentFile,
+} from "@/lib/attachments";
 
 interface Profile {
   id: string;
@@ -32,6 +38,7 @@ interface Message {
   content: string;
   is_read: boolean;
   created_at: string;
+  attachment_path?: string | null;
 }
 
 interface Props {
@@ -58,13 +65,13 @@ export function MessagesClient({
   const [messages, setMessages] = useState<Message[]>([]);
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [text, setText] = useState("");
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [sending, setSending] = useState(false);
   const [startingChat, setStartingChat] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   const activeConv = conversations.find((c) => c.id === activeId) || null;
 
-  // Start a new conversation if ?with= was passed and no existing conv
   useEffect(() => {
     if (!startWithUserId || startingChat) return;
     const existing = conversations.find((c) => c.other.id === startWithUserId);
@@ -118,7 +125,6 @@ export function MessagesClient({
       setMessages(data || []);
       setLoadingMessages(false);
 
-      // Mark messages from the other person as read
       await supabase
         .from("messages")
         .update({ is_read: true })
@@ -137,12 +143,10 @@ export function MessagesClient({
     }
   }, [activeId, loadMessages]);
 
-  // Scroll to bottom when messages change
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  // Realtime subscription for new messages in the active conversation
   useEffect(() => {
     if (!activeId) return;
 
@@ -163,7 +167,6 @@ export function MessagesClient({
             return [...prev, msg];
           });
 
-          // Update conversation list preview
           setConversations((prev) =>
             prev.map((c) =>
               c.id === activeId
@@ -181,7 +184,6 @@ export function MessagesClient({
             )
           );
 
-          // Mark as read if from the other person
           if (msg.sender_id !== userId) {
             supabase
               .from("messages")
@@ -200,11 +202,36 @@ export function MessagesClient({
 
   async function sendMessage(e: React.FormEvent) {
     e.preventDefault();
-    if (!activeId || !text.trim() || sending) return;
+    if (!activeId || sending) return;
+    if (!text.trim() && !pendingFile) return;
 
     setSending(true);
-    const content = text.trim();
+    const content = text.trim() || (pendingFile ? `Attachment: ${pendingFile.name}` : "");
     setText("");
+    const file = pendingFile;
+    setPendingFile(null);
+
+    let attachmentPath: string | null = null;
+    if (file) {
+      const v = validateAttachmentFile(file);
+      if (v) {
+        setSending(false);
+        alert(v);
+        return;
+      }
+      const up = await uploadAttachmentFile({
+        file,
+        kind: "message",
+        entityId: activeId,
+        userId,
+      });
+      if (up.error || !up.path) {
+        setSending(false);
+        alert(up.error || "Upload failed");
+        return;
+      }
+      attachmentPath = up.path;
+    }
 
     const { data, error } = await supabase
       .from("messages")
@@ -212,18 +239,29 @@ export function MessagesClient({
         conversation_id: activeId,
         sender_id: userId,
         content,
+        attachment_path: attachmentPath,
       })
       .select("*")
       .single();
 
     if (!error && data) {
-      // Optimistic already handled by realtime; still update last_message_at
+      if (attachmentPath && file) {
+        await insertAttachmentRow({
+          kind: "message",
+          uploaderId: userId,
+          storagePath: attachmentPath,
+          fileName: file.name,
+          mimeType: file.type,
+          sizeBytes: file.size,
+          conversationId: activeId,
+          messageId: data.id,
+        });
+      }
       await supabase
         .from("conversations")
         .update({ last_message_at: new Date().toISOString() })
         .eq("id", activeId);
 
-      // Ensure message appears even if realtime is slightly delayed
       setMessages((prev) => {
         if (prev.some((m) => m.id === data.id)) return prev;
         return [...prev, data];
@@ -254,7 +292,6 @@ export function MessagesClient({
 
   return (
     <div className="flex h-[calc(100vh-8rem)] overflow-hidden rounded-xl border border-gray-100 bg-white shadow-sm">
-      {/* Conversation list */}
       <aside className="flex w-full flex-col border-r border-gray-100 sm:w-80">
         <div className="border-b border-gray-100 px-4 py-3">
           <h1 className="font-semibold text-gray-900">Messages</h1>
@@ -322,7 +359,6 @@ export function MessagesClient({
         </div>
       </aside>
 
-      {/* Chat thread */}
       <div className="hidden flex-1 flex-col sm:flex">
         {!activeConv ? (
           <div className="flex flex-1 items-center justify-center text-sm text-gray-400">
@@ -330,7 +366,6 @@ export function MessagesClient({
           </div>
         ) : (
           <>
-            {/* Header */}
             <div className="flex items-center gap-3 border-b border-gray-100 px-5 py-3">
               <div className="flex h-9 w-9 items-center justify-center rounded-full bg-brand/10 text-sm font-semibold text-brand">
                 {activeConv.other.full_name?.[0]?.toUpperCase() || "U"}
@@ -345,7 +380,6 @@ export function MessagesClient({
               </div>
             </div>
 
-            {/* Messages */}
             <div className="flex-1 overflow-y-auto px-5 py-4">
               {loadingMessages ? (
                 <div className="flex justify-center py-8">
@@ -373,6 +407,22 @@ export function MessagesClient({
                           )}
                         >
                           <p className="whitespace-pre-wrap">{m.content}</p>
+                          {m.attachment_path && (
+                            <button
+                              type="button"
+                              className={cn(
+                                "mt-1 inline-flex items-center gap-1 text-xs underline",
+                                mine ? "text-white/90" : "text-brand"
+                              )}
+                              onClick={async () => {
+                                const url = await getSignedAttachmentUrl(m.attachment_path!);
+                                if (url) window.open(url, "_blank", "noopener,noreferrer");
+                              }}
+                            >
+                              <FileText className="h-3 w-3" />
+                              Download file
+                            </button>
+                          )}
                           <p
                             className={cn(
                               "mt-1 text-[10px]",
@@ -390,30 +440,56 @@ export function MessagesClient({
               )}
             </div>
 
-            {/* Composer */}
             <form
               onSubmit={sendMessage}
-              className="flex items-center gap-2 border-t border-gray-100 px-4 py-3"
+              className="flex flex-col gap-1 border-t border-gray-100 px-4 py-3"
             >
-              <input
-                type="text"
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                placeholder="Type a message..."
-                className="flex-1 rounded-full border border-gray-200 px-4 py-2.5 text-sm outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20"
-              />
-              <Button
-                type="submit"
-                size="icon"
-                disabled={!text.trim() || sending}
-                className="h-10 w-10 shrink-0 rounded-full"
-              >
-                {sending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Send className="h-4 w-4" />
-                )}
-              </Button>
+              {pendingFile && (
+                <p className="truncate px-1 text-xs text-gray-500">
+                  Attached: {pendingFile.name}
+                  <button
+                    type="button"
+                    className="ml-2 text-red-500"
+                    onClick={() => setPendingFile(null)}
+                  >
+                    Remove
+                  </button>
+                </p>
+              )}
+              <div className="flex items-center gap-2">
+                <label className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-gray-200 text-gray-500 hover:bg-gray-50">
+                  <Paperclip className="h-4 w-4" />
+                  <input
+                    type="file"
+                    className="hidden"
+                    accept=".pdf,.jpg,.jpeg,.png,.webp,.gif,.zip,.doc,.docx,.txt,.xls,.xlsx"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) setPendingFile(f);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+                <input
+                  type="text"
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  placeholder="Type a message..."
+                  className="flex-1 rounded-full border border-gray-200 px-4 py-2.5 text-sm outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20"
+                />
+                <Button
+                  type="submit"
+                  size="icon"
+                  disabled={(!text.trim() && !pendingFile) || sending}
+                  className="h-10 w-10 shrink-0 rounded-full"
+                >
+                  {sending ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Send className="h-4 w-4" />
+                  )}
+                </Button>
+              </div>
             </form>
           </>
         )}
