@@ -6,6 +6,11 @@ import { createClient } from "@/lib/supabase/client";
 import { notifyUser } from "@/lib/notifications";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, CheckCircle2, Loader2 } from "lucide-react";
+import {
+  uploadAttachmentFile,
+  insertAttachmentRow,
+  validateAttachmentFile,
+} from "@/lib/attachments";
 
 interface Job {
   id: string;
@@ -32,6 +37,7 @@ export function ApplyClient({ job, userId }: Props) {
   );
   const [deliveryDays, setDeliveryDays] = useState(14);
   const [coverLetter, setCoverLetter] = useState("");
+  const [proposalFiles, setProposalFiles] = useState<File[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
@@ -62,20 +68,46 @@ export function ApplyClient({ job, userId }: Props) {
       return;
     }
 
-    const { error: insertError } = await supabase.from("proposals").insert({
-      job_id: job.id,
-      freelancer_id: userId,
-      bid_amount: bidAmount,
-      currency: job.currency,
-      delivery_days: deliveryDays,
-      cover_letter: coverLetter.trim(),
-      status: "pending",
-    });
+    const { data: proposal, error: insertError } = await supabase
+      .from("proposals")
+      .insert({
+        job_id: job.id,
+        freelancer_id: userId,
+        bid_amount: bidAmount,
+        currency: job.currency,
+        delivery_days: deliveryDays,
+        cover_letter: coverLetter.trim(),
+        status: "pending",
+      })
+      .select("id")
+      .single();
 
-    if (insertError) {
-      setError(insertError.message);
+    if (insertError || !proposal) {
+      setError(insertError?.message || "Could not submit proposal");
       setLoading(false);
       return;
+    }
+
+    for (const file of proposalFiles) {
+      const v = validateAttachmentFile(file);
+      if (v) continue;
+      const up = await uploadAttachmentFile({
+        file,
+        kind: "proposal",
+        entityId: proposal.id,
+        userId,
+      });
+      if (up.path) {
+        await insertAttachmentRow({
+          kind: "proposal",
+          uploaderId: userId,
+          storagePath: up.path,
+          fileName: file.name,
+          mimeType: file.type,
+          sizeBytes: file.size,
+          proposalId: proposal.id,
+        });
+      }
     }
 
     const { data: jobRow } = await supabase
@@ -196,6 +228,30 @@ export function ApplyClient({ job, userId }: Props) {
               />
             </div>
           </div>
+        </section>
+
+        <section className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
+          <h2 className="text-lg font-semibold text-gray-900">Attachments (optional)</h2>
+          <p className="mt-1 text-sm text-gray-500">
+            Portfolio samples, PDF proposal, or brief — max 5 files, 10 MB each.
+          </p>
+          <input
+            type="file"
+            multiple
+            accept=".pdf,.jpg,.jpeg,.png,.webp,.gif,.zip,.doc,.docx,.txt,.xls,.xlsx"
+            className="mt-3 block w-full text-sm text-gray-600"
+            onChange={(e) => {
+              const list = Array.from(e.target.files || []).slice(0, 5);
+              setProposalFiles(list);
+            }}
+          />
+          {proposalFiles.length > 0 && (
+            <ul className="mt-2 space-y-1 text-xs text-gray-500">
+              {proposalFiles.map((f) => (
+                <li key={f.name + f.size}>{f.name}</li>
+              ))}
+            </ul>
+          )}
         </section>
 
         <section className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
