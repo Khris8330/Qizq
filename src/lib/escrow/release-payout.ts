@@ -68,9 +68,29 @@ async function bumpEarnings(
   }
 }
 
+/** Paystack errors where we still complete the contract in-app and leave payout pending. */
+function isSoftTransferFailure(message: string): boolean {
+  const m = message.toLowerCase();
+  return (
+    m.includes("balance") ||
+    m.includes("otp") ||
+    m.includes("third party") ||
+    m.includes("third-party") ||
+    m.includes("starter business") ||
+    m.includes("starter") ||
+    m.includes("not enabled") ||
+    m.includes("transfer is not available") ||
+    m.includes("insufficient")
+  );
+}
+
 /**
  * Attempt Paystack transfer and mark contract released if still escrowed.
- * source: "client" | "auto" — affects descriptions and notifications.
+ * source: "client" | "auto"
+ *
+ * If Paystack blocks the transfer (e.g. starter business cannot do third-party
+ * payouts), we still mark the contract completed so product flows (reviews,
+ * receipts) can continue. Payout stays pending until Paystack is upgraded.
  */
 export async function releaseEscrowPayout(
   supabase: SupabaseLike,
@@ -167,10 +187,7 @@ export async function releaseEscrowPayout(
   const transferData = await transferRes.json();
   const transferOk = transferRes.ok && transferData?.status;
   const msg = transferData?.message || "Transfer failed";
-  const softFail =
-    !transferOk &&
-    (String(msg).toLowerCase().includes("balance") ||
-      String(msg).toLowerCase().includes("otp"));
+  const softFail = !transferOk && isSoftTransferFailure(msg);
 
   if (!transferOk && !softFail) {
     return {
@@ -260,22 +277,28 @@ export async function releaseEscrowPayout(
     },
   ]);
 
+  const releaseNote = softFail
+    ? "Contract is marked complete. Bank transfer is pending until Paystack allows third-party payouts on this account."
+    : isAuto
+      ? "The 2-day review window ended with no client action, so payment was released automatically."
+      : "Funds are on the way to your payout account (after the platform fee).";
+
   await notifyServer(supabase, {
     userId: contract.freelancer_id,
     type: "payment_released",
     title: isAuto ? "Payment auto-released" : "Payment released",
     body: isAuto
       ? `Review window ended. Payment for “${title}” was released to you.`
-      : `Payment for “${title}” was released to you.`,
-    data: { contract_id: contract.id, payout, auto_release: isAuto },
+      : softFail
+        ? `“${title}” is complete. Payout is pending bank transfer setup.`
+        : `Payment for “${title}” was released to you.`,
+    data: { contract_id: contract.id, payout, auto_release: isAuto, soft_fail: softFail },
     link: `/contracts/${contract.id}/receipt`,
     emailTemplate: "payment_released",
     emailVars: {
       jobTitle: title,
       amountLabel,
-      extraNote: isAuto
-        ? "The 2-day review window ended with no client action, so payment was released automatically."
-        : "Funds are on the way to your payout account (after the platform fee).",
+      extraNote: releaseNote,
     },
   });
 
