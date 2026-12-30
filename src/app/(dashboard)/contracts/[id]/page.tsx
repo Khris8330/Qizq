@@ -42,6 +42,13 @@ export default async function ContractDetailPage({
     .eq("contract_id", id)
     .order("sort_order", { ascending: true });
 
+  const { data: deliverables } = await supabase
+    .from("attachments")
+    .select("*")
+    .eq("kind", "deliverable")
+    .eq("contract_id", id)
+    .order("created_at", { ascending: true });
+
   const otherId =
     contract.client_id === user.id ? contract.freelancer_id : contract.client_id;
 
@@ -83,6 +90,7 @@ export default async function ContractDetailPage({
           userId={user.id}
           otherProfile={otherProfile}
           hideFullPayment={useMilestones}
+          initialDeliverables={deliverables || []}
         />
         <div className="mx-auto max-w-3xl">
           <MilestonesSection
