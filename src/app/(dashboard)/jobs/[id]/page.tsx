@@ -66,6 +66,12 @@ export default async function JobDetailPage({
     notFound();
   }
 
+  // Count jobs this client has actually posted (not jobs_completed on profile)
+  const { count: jobsPostedCount } = await supabase
+    .from("jobs")
+    .select("id", { count: "exact", head: true })
+    .eq("client_id", j.client_id);
+
   const { data: profile } = user
     ? await supabase.from("profiles").select("skills").eq("id", user.id).single()
     : { data: null };
@@ -123,14 +129,14 @@ export default async function JobDetailPage({
     title: j.title as string,
     client_name: (client?.full_name as string) || "Client",
     client_rating: Number(client?.average_rating) || 0,
-    client_jobs: Number(client?.jobs_completed) || 0,
+    client_jobs: jobsPostedCount ?? 0,
     is_verified: Boolean(client?.is_verified),
     budget_min: Number(j.budget_min) || 0,
     budget_max: Number(j.budget_max) || 0,
     budget_type: (j.budget_type === "hourly" ? "hourly" : "fixed") as
       | "fixed"
       | "hourly",
-    currency: (j.currency as string) || "USD",
+    currency: (j.currency as string) || "NGN",
     description: j.description as string,
     skills,
     posted_at: timeAgo(
@@ -138,9 +144,9 @@ export default async function JobDetailPage({
     ),
     avg_bid: 0,
     match_score: match,
-    experience_level: (j.experience_level as string) || "\u2014",
+    experience_level: (j.experience_level as string) || "—",
     proposals_count: Number(j.proposals_count) || proposals.length,
-    duration: (j.duration as string) || "\u2014",
+    duration: (j.duration as string) || "—",
     client_id: j.client_id as string,
     status: (j.status as string) || "open",
   };
