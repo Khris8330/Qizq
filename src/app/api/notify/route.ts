@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { notifyServer } from "@/lib/notify-server";
-import type { EmailTemplateKey } from "@/lib/email";
+import { getUserEmailById } from "@/lib/supabase/admin";
+import { sendTemplateEmail, type EmailTemplateKey } from "@/lib/email";
 
 const ALLOWED_EMAIL: EmailTemplateKey[] = [
   "hired",
@@ -12,8 +13,9 @@ const ALLOWED_EMAIL: EmailTemplateKey[] = [
 ];
 
 /**
- * Authenticated endpoint so client UI can trigger in-app + email notifications
- * for the counterparty after local DB updates (hire, submit, dispute).
+ * Authenticated endpoint so client UI can trigger notifications.
+ * - Default: in-app + optional email (notifyServer)
+ * - emailOnly: true (after client already created in-app) → email only
  */
 export async function POST(req: NextRequest) {
   try {
@@ -35,6 +37,7 @@ export async function POST(req: NextRequest) {
     const data = (body?.data as Record<string, unknown>) || {};
     const emailTemplate = body?.emailTemplate as EmailTemplateKey | undefined;
     const emailVars = body?.emailVars as Record<string, string> | undefined;
+    const emailOnly = !!body?.emailOnly;
 
     if (!userId || !title) {
       return NextResponse.json(
@@ -54,6 +57,22 @@ export async function POST(req: NextRequest) {
       emailTemplate && ALLOWED_EMAIL.includes(emailTemplate)
         ? emailTemplate
         : undefined;
+
+    if (emailOnly) {
+      if (!template) {
+        return NextResponse.json({ ok: true, skipped: true });
+      }
+      const email = await getUserEmailById(userId);
+      if (!email) {
+        return NextResponse.json({ ok: false, reason: "no_email" });
+      }
+      await sendTemplateEmail({
+        to: email,
+        template,
+        vars: { linkPath: link, ...emailVars },
+      });
+      return NextResponse.json({ ok: true });
+    }
 
     await notifyServer(supabase, {
       userId,

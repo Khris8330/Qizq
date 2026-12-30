@@ -65,6 +65,7 @@ export async function notifyUser(opts: {
           data: opts.data,
           emailTemplate: opts.emailTemplate,
           emailVars: opts.emailVars,
+          emailOnly: true,
         }),
       });
     } catch (err) {
