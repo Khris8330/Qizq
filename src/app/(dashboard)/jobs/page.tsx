@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { JobSearchClient } from "./job-search-client";
 
@@ -102,6 +103,8 @@ export default async function JobsPage() {
       description: j.description as string,
       skills,
       experience_level: (j.experience_level as string) || "",
+      duration: (j.duration as string) || "",
+      proposals_count: Number(j.proposals_count) || 0,
       posted_at: timeAgo(j.published_at || j.created_at),
       posted_ts: new Date(j.published_at || j.created_at || 0).getTime(),
       avg_bid: 0,
@@ -110,5 +113,15 @@ export default async function JobsPage() {
     };
   });
 
-  return <JobSearchClient jobs={mapped} userId={user?.id || null} />;
+  return (
+    <Suspense
+      fallback={
+        <div className="rounded-xl border border-gray-100 bg-white p-8 text-sm text-gray-500">
+          Loading jobs…
+        </div>
+      }
+    >
+      <JobSearchClient jobs={mapped} userId={user?.id || null} />
+    </Suspense>
+  );
 }
