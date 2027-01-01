@@ -45,16 +45,32 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Nothing to update" }, { status: 400 });
     }
 
-    const { error } = await supabase
+    const { data: updated, error } = await supabase
       .from("profiles")
       .update(patch)
-      .eq("id", userId);
+      .eq("id", userId)
+      .select("id, is_admin, is_verified")
+      .maybeSingle();
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
 
-    return NextResponse.json({ ok: true });
+    if (!updated) {
+      return NextResponse.json(
+        {
+          error:
+            "Update blocked by database permissions. Run the admin profile SQL policy in Supabase.",
+        },
+        { status: 403 }
+      );
+    }
+
+    return NextResponse.json({
+      ok: true,
+      is_admin: updated.is_admin,
+      is_verified: updated.is_verified,
+    });
   } catch (err) {
     console.error("Admin users error:", err);
     return NextResponse.json({ error: "Failed" }, { status: 500 });
