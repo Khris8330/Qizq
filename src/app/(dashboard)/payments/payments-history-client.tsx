@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 import { CreditCard, Receipt } from "lucide-react";
 
 type Tx = {
@@ -64,13 +65,11 @@ function statusBadge(status: string | null) {
   );
 }
 
-/** Client view: money out for fund/fee, money in for refund */
 function signedAmount(type: string, amount: number, currency: string | null) {
   const abs = money(Math.abs(amount), currency);
   if (type === "refund") {
     return { text: `+${abs}`, className: "text-emerald-700" };
   }
-  // escrow_fund, platform_fee → outflow
   return { text: `−${abs}`, className: "text-gray-900" };
 }
 
@@ -111,7 +110,7 @@ export function PaymentsHistoryClient({ txs }: { txs: Tx[] }) {
               )}
             >
               {f.label}
-              {counts[f.id] > 0 ? ` (${counts[f.id]})` : ""}
+              {` (${counts[f.id]})`}
             </button>
           ))}
         </div>
@@ -122,16 +121,33 @@ export function PaymentsHistoryClient({ txs }: { txs: Tx[] }) {
           <CreditCard className="mx-auto h-10 w-10 text-gray-300" />
           <p className="mt-3 text-sm text-gray-500">
             {txs.length === 0
-              ? "No payments yet. When you fund a contract, it will appear here."
-              : "No transactions in this filter."}
+              ? "No payments yet. Fund a contract from Contracts after you hire someone."
+              : filter === "refund"
+                ? "No refunds yet."
+                : filter === "platform_fee"
+                  ? "No platform fees yet. Fees appear when you release a payment."
+                  : filter === "escrow_fund"
+                    ? "No escrow payments yet."
+                    : "No transactions in this filter."}
           </p>
           {txs.length === 0 && (
-            <Link
-              href="/contracts"
-              className="mt-2 inline-block text-sm font-medium text-brand hover:underline"
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+              <Button size="sm" asChild>
+                <Link href="/contracts">Go to contracts</Link>
+              </Button>
+              <Button size="sm" variant="outline" asChild>
+                <Link href="/jobs/new">Post a job</Link>
+              </Button>
+            </div>
+          )}
+          {txs.length > 0 && filter !== "all" && (
+            <button
+              type="button"
+              onClick={() => setFilter("all")}
+              className="mt-3 text-sm font-medium text-brand hover:underline"
             >
-              Go to contracts →
-            </Link>
+              Show all transactions
+            </button>
           )}
         </div>
       ) : (
@@ -181,13 +197,21 @@ export function PaymentsHistoryClient({ txs }: { txs: Tx[] }) {
                     {signed.text}
                   </span>
                   {t.contract_id && (
-                    <Link
-                      href={`/contracts/${t.contract_id}/receipt`}
-                      className="inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline"
-                    >
-                      <Receipt className="h-3.5 w-3.5" />
-                      Receipt
-                    </Link>
+                    <div className="flex flex-col items-end gap-0.5">
+                      <Link
+                        href={`/contracts/${t.contract_id}`}
+                        className="text-xs font-medium text-gray-600 hover:text-brand hover:underline"
+                      >
+                        Contract
+                      </Link>
+                      <Link
+                        href={`/contracts/${t.contract_id}/receipt`}
+                        className="inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline"
+                      >
+                        <Receipt className="h-3.5 w-3.5" />
+                        Receipt
+                      </Link>
+                    </div>
                   )}
                 </div>
               </li>

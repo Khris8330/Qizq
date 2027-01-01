@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, Receipt } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { PaymentsHistoryClient } from "./payments-history-client";
 
 function money(amount: number, currency: string | null) {
@@ -65,7 +66,6 @@ export default async function PaymentsPage() {
     redirect("/earnings");
   }
 
-  // Client-relevant types only (no freelancer payout rows)
   const { data: txs } = await supabase
     .from("transactions")
     .select(
@@ -108,7 +108,7 @@ export default async function PaymentsPage() {
 
   const { data: releasedContracts } = await supabase
     .from("contracts")
-    .select("amount, freelancer_payout_amount, platform_fee_amount")
+    .select("id, amount, freelancer_payout_amount, platform_fee_amount")
     .eq("client_id", user.id)
     .eq("payment_status", "released");
 
@@ -124,6 +124,11 @@ export default async function PaymentsPage() {
     metadata: (t.metadata as Record<string, unknown> | null) || null,
   }));
 
+  const noActivity =
+    (txs || []).length === 0 &&
+    (inEscrow || []).length === 0 &&
+    (releasedContracts || []).length === 0;
+
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
@@ -132,6 +137,26 @@ export default async function PaymentsPage() {
           Money you paid into escrow, fees, releases, and receipts.
         </p>
       </div>
+
+      {noActivity && (
+        <div className="rounded-xl border border-dashed border-gray-200 bg-white px-5 py-8 text-center shadow-sm">
+          <p className="text-sm font-medium text-gray-900">
+            No payment activity yet
+          </p>
+          <p className="mt-1 text-sm text-gray-500">
+            Hire a freelancer, then fund the contract into escrow from the
+            contract page. Payments and receipts will show up here.
+          </p>
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+            <Button size="sm" asChild>
+              <Link href="/contracts">Go to contracts</Link>
+            </Button>
+            <Button size="sm" variant="outline" asChild>
+              <Link href="/jobs/new">Post a job</Link>
+            </Button>
+          </div>
+        </div>
+      )}
 
       {pendingRefunds.length > 0 && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
@@ -230,12 +255,21 @@ export default async function PaymentsPage() {
                   <p className="text-sm font-semibold text-gray-900">
                     {money(Number(c.amount), c.currency)}
                   </p>
-                  <Link
-                    href={`/contracts/${c.id}`}
-                    className="text-xs font-medium text-brand hover:underline"
-                  >
-                    Open contract
-                  </Link>
+                  <div className="mt-0.5 flex flex-col items-end gap-0.5">
+                    <Link
+                      href={`/contracts/${c.id}`}
+                      className="text-xs font-medium text-brand hover:underline"
+                    >
+                      Open contract
+                    </Link>
+                    <Link
+                      href={`/contracts/${c.id}/receipt`}
+                      className="inline-flex items-center gap-1 text-xs font-medium text-gray-500 hover:text-brand hover:underline"
+                    >
+                      <Receipt className="h-3.5 w-3.5" />
+                      Receipt
+                    </Link>
+                  </div>
                 </div>
               </li>
             ))}
