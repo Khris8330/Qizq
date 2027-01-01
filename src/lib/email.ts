@@ -76,7 +76,8 @@ export type EmailTemplateKey =
   | "escrow_funded"
   | "submitted_for_review"
   | "payment_released"
-  | "dispute_opened";
+  | "dispute_opened"
+  | "dispute_resolved";
 
 export type EmailTemplateVars = {
   jobTitle?: string;
@@ -148,7 +149,19 @@ function buildTemplate(
           preheader: `A dispute was opened on ${title}`,
           title: "Dispute opened",
           bodyHtml: `<p>A dispute was opened on <strong>${title}</strong>.</p>
-            <p>Escrow funds stay locked until the dispute is resolved. Open the contract to see details.</p>`,
+            <p>Escrow funds stay locked until the dispute is resolved. Open the contract to see details and add your response if needed.</p>`,
+          ctaLabel: "View contract",
+          ctaHref: link,
+        }),
+      };
+    case "dispute_resolved":
+      return {
+        subject: `Dispute resolved on ${title}`,
+        html: shell({
+          preheader: `Dispute resolved on ${title}`,
+          title: "Dispute resolved",
+          bodyHtml: `<p>The dispute on <strong>${title}</strong> has been resolved.</p>
+            <p>${vars.extraNote || "Open the contract for the outcome and next steps."}</p>`,
           ctaLabel: "View contract",
           ctaHref: link,
         }),

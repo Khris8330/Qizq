@@ -8,6 +8,7 @@ export type NotificationType =
   | "submitted_for_review"
   | "payment_released"
   | "dispute_opened"
+  | "dispute_resolved"
   | "criteria_proposed"
   | "criteria_accepted"
   | "general";
@@ -17,7 +18,8 @@ export type EmailTemplateKey =
   | "escrow_funded"
   | "submitted_for_review"
   | "payment_released"
-  | "dispute_opened";
+  | "dispute_opened"
+  | "dispute_resolved";
 
 /**
  * Create an in-app notification for a user.
