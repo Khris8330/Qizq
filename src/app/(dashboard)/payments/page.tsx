@@ -42,6 +42,39 @@ function statusBadge(status: string | null) {
   );
 }
 
+function contractStatusBadge(status: string | null) {
+  const s = (status || "").toLowerCase();
+  if (s === "disputed") {
+    return (
+      <span className="inline-flex rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium capitalize text-red-700 ring-1 ring-inset ring-red-200">
+        {s}
+      </span>
+    );
+  }
+  if (s === "delivered" || s === "submitted") {
+    return (
+      <span className="inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium capitalize text-amber-800 ring-1 ring-inset ring-amber-200">
+        {s}
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium capitalize text-gray-700">
+      {s || "active"}
+    </span>
+  );
+}
+
+function nextStepForEscrow(status: string | null) {
+  const s = (status || "").toLowerCase();
+  if (s === "disputed") return "Respond or wait for admin resolution";
+  if (s === "delivered" || s === "submitted")
+    return "Review delivery, then release or open a dispute";
+  if (s === "active" || s === "in_progress")
+    return "Work in progress · release when done";
+  return "Open contract for details";
+}
+
 export default async function PaymentsPage() {
   const supabase = await createClient();
   const {
@@ -69,11 +102,18 @@ export default async function PaymentsPage() {
     .limit(50);
 
   const funded = (txs || []).filter((t) => t.type === "escrow_fund");
-  const totalPaid = funded.reduce((s, t) => s + Number(t.amount), 0);
+  const fees = (txs || []).filter((t) => t.type === "platform_fee");
+  const refunds = (txs || []).filter((t) => t.type === "refund");
 
-  const pendingRefunds = (txs || []).filter(
-    (t) => t.type === "refund" && t.status === "pending"
-  );
+  const totalPaid = funded.reduce((s, t) => s + Number(t.amount), 0);
+  const totalFees = fees
+    .filter((t) => (t.status || "completed") === "completed")
+    .reduce((s, t) => s + Number(t.amount), 0);
+  const totalRefunds = refunds
+    .filter((t) => (t.status || "completed") === "completed")
+    .reduce((s, t) => s + Number(t.amount), 0);
+
+  const pendingRefunds = refunds.filter((t) => t.status === "pending");
   const pendingRefundTotal = pendingRefunds.reduce(
     (s, t) => s + Number(t.amount),
     0
@@ -81,21 +121,37 @@ export default async function PaymentsPage() {
 
   const { data: inEscrow } = await supabase
     .from("contracts")
-    .select("id, title, amount, currency")
+    .select("id, title, amount, currency, status, payment_status")
     .eq("client_id", user.id)
-    .eq("payment_status", "escrowed");
+    .eq("payment_status", "escrowed")
+    .order("updated_at", { ascending: false });
 
   const escrowTotal = (inEscrow || []).reduce(
     (s, c) => s + Number(c.amount),
     0
   );
 
+  // Money that left escrow to freelancers (completed contracts for this client)
+  const { data: releasedContracts } = await supabase
+    .from("contracts")
+    .select("amount, freelancer_payout_amount, platform_fee_amount")
+    .eq("client_id", user.id)
+    .eq("payment_status", "released");
+
+  const releasedTotal = (releasedContracts || []).reduce((s, c) => {
+    const payout = Number(c.freelancer_payout_amount);
+    if (payout > 0) return s + payout;
+    // Fallback: amount minus fee if payout not stored
+    const fee = Number(c.platform_fee_amount) || Number(c.amount) * 0.1;
+    return s + Math.max(0, Number(c.amount) - fee);
+  }, 0);
+
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-gray-900">Payments</h1>
         <p className="mt-1 text-gray-500">
-          Money you paid into escrow, fees, and receipts.
+          Money you paid into escrow, fees, releases, and receipts.
         </p>
       </div>
 
@@ -124,6 +180,9 @@ export default async function PaymentsPage() {
           <p className="mt-2 text-2xl font-bold text-gray-900">
             {money(totalPaid, "NGN")}
           </p>
+          <p className="mt-1 text-xs text-gray-400">
+            {funded.length} funding payment{funded.length === 1 ? "" : "s"}
+          </p>
         </div>
         <div className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
           <p className="text-xs font-medium uppercase tracking-wide text-gray-500">
@@ -132,27 +191,74 @@ export default async function PaymentsPage() {
           <p className="mt-2 text-2xl font-bold text-brand">
             {money(escrowTotal, "NGN")}
           </p>
+          <p className="mt-1 text-xs text-gray-400">
+            {(inEscrow || []).length} active contract
+            {(inEscrow || []).length === 1 ? "" : "s"}
+          </p>
+        </div>
+        <div className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+          <p className="text-xs font-medium uppercase tracking-wide text-gray-500">
+            Released to freelancers
+          </p>
+          <p className="mt-2 text-2xl font-bold text-emerald-700">
+            {money(releasedTotal, "NGN")}
+          </p>
+          <p className="mt-1 text-xs text-gray-400">
+            After platform fee on completed contracts
+          </p>
+        </div>
+        <div className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+          <p className="text-xs font-medium uppercase tracking-wide text-gray-500">
+            Platform fees
+          </p>
+          <p className="mt-2 text-2xl font-bold text-gray-900">
+            {money(totalFees, "NGN")}
+          </p>
+          <p className="mt-1 text-xs text-gray-400">
+            {totalRefunds > 0
+              ? `Refunds received: ${money(totalRefunds, "NGN")}`
+              : "10% on released contracts"}
+          </p>
         </div>
       </div>
 
       {(inEscrow || []).length > 0 && (
         <section className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
           <h2 className="text-sm font-semibold text-gray-900">Active escrow</h2>
+          <p className="mt-1 text-xs text-gray-500">
+            Funds held until you release payment or a dispute is resolved.
+          </p>
           <ul className="mt-3 divide-y divide-gray-50">
             {(inEscrow || []).map((c) => (
               <li
                 key={c.id}
-                className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
               >
-                <Link
-                  href={`/contracts/${c.id}`}
-                  className="text-sm font-medium text-gray-900 hover:text-brand"
-                >
-                  {c.title}
-                </Link>
-                <span className="text-sm font-semibold">
-                  {money(Number(c.amount), c.currency)}
-                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Link
+                      href={`/contracts/${c.id}`}
+                      className="text-sm font-medium text-gray-900 hover:text-brand"
+                    >
+                      {c.title}
+                    </Link>
+                    {contractStatusBadge(c.status)}
+                  </div>
+                  <p className="mt-0.5 text-xs text-gray-500">
+                    {nextStepForEscrow(c.status)}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="text-sm font-semibold text-gray-900">
+                    {money(Number(c.amount), c.currency)}
+                  </p>
+                  <Link
+                    href={`/contracts/${c.id}`}
+                    className="text-xs font-medium text-brand hover:underline"
+                  >
+                    Open contract
+                  </Link>
+                </div>
               </li>
             ))}
           </ul>
@@ -167,6 +273,12 @@ export default async function PaymentsPage() {
             <p className="mt-3 text-sm text-gray-500">
               No payments yet. When you fund a contract, it will appear here.
             </p>
+            <Link
+              href="/contracts"
+              className="mt-2 inline-block text-sm font-medium text-brand hover:underline"
+            >
+              Go to contracts →
+            </Link>
           </div>
         ) : (
           <ul className="mt-3 divide-y divide-gray-50">
@@ -175,6 +287,7 @@ export default async function PaymentsPage() {
                 transfer_message?: string | null;
                 dispute_resolution?: string;
               };
+              const isRefund = t.type === "refund";
               return (
                 <li
                   key={t.id}
@@ -207,7 +320,12 @@ export default async function PaymentsPage() {
                       )}
                   </div>
                   <div className="flex items-center gap-3">
-                    <span className="text-sm font-semibold text-gray-900">
+                    <span
+                      className={`text-sm font-semibold ${
+                        isRefund ? "text-emerald-700" : "text-gray-900"
+                      }`}
+                    >
+                      {isRefund ? "+" : ""}
                       {money(Number(t.amount), t.currency)}
                     </span>
                     {t.contract_id && (
