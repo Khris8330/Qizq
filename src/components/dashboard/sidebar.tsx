@@ -18,6 +18,8 @@ import {
   Search,
   ShieldAlert,
   Package,
+  Shield,
+  Users,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
@@ -45,6 +47,14 @@ const clientNav = [
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
+const adminNav = [
+  { href: "/admin", label: "Admin home", icon: Shield },
+  { href: "/admin/disputes", label: "Disputes", icon: ShieldAlert },
+  { href: "/admin/users", label: "Users", icon: Users },
+  { href: "/admin/jobs", label: "Jobs", icon: Briefcase },
+  { href: "/admin/contracts", label: "All contracts", icon: FileSignature },
+];
+
 interface SidebarProps {
   user?: {
     full_name?: string | null;
@@ -62,9 +72,7 @@ export function Sidebar({ user }: SidebarProps) {
   const isClient = user?.role === "client";
   const navItems = [
     ...(isClient ? clientNav : freelancerNav),
-    ...(user?.is_admin
-      ? [{ href: "/admin/disputes", label: "Disputes", icon: ShieldAlert }]
-      : []),
+    ...(user?.is_admin ? adminNav : []),
   ];
 
   async function handleSignOut() {
@@ -80,8 +88,13 @@ export function Sidebar({ user }: SidebarProps) {
         <Logo size="sm" />
       </div>
 
-      <nav className="flex-1 space-y-1 px-3 py-4">
-        {navItems.map((item) => {
+      <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+        {user?.is_admin && (
+          <p className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wide text-gray-400">
+            Workspace
+          </p>
+        )}
+        {(isClient ? clientNav : freelancerNav).map((item) => {
           const isActive =
             item.href === "/jobs"
               ? pathname === "/jobs" ||
@@ -106,6 +119,36 @@ export function Sidebar({ user }: SidebarProps) {
             </Link>
           );
         })}
+
+        {user?.is_admin && (
+          <>
+            <p className="px-3 pb-1 pt-4 text-[10px] font-semibold uppercase tracking-wide text-gray-400">
+              Admin
+            </p>
+            {adminNav.map((item) => {
+              const isActive =
+                item.href === "/admin"
+                  ? pathname === "/admin"
+                  : pathname === item.href ||
+                    pathname.startsWith(item.href + "/");
+              return (
+                <Link
+                  key={item.href + item.label}
+                  href={item.href}
+                  className={cn(
+                    "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition",
+                    isActive
+                      ? "bg-brand/10 text-brand"
+                      : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
+                  )}
+                >
+                  <item.icon className="h-5 w-5" />
+                  <span className="flex-1">{item.label}</span>
+                </Link>
+              );
+            })}
+          </>
+        )}
       </nav>
 
       <div className="border-t border-gray-100 p-4">
