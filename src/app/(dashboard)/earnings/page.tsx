@@ -1,7 +1,13 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { AlertCircle, Receipt, Wallet } from "lucide-react";
+import {
+  AlertCircle,
+  Building2,
+  Receipt,
+  Wallet,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 function money(amount: number, currency: string | null) {
   const symbol =
@@ -10,6 +16,12 @@ function money(amount: number, currency: string | null) {
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
   })}`;
+}
+
+function maskAccount(n: string | null | undefined) {
+  const s = (n || "").replace(/\D/g, "");
+  if (s.length < 4) return "Not set";
+  return `•••• ${s.slice(-4)}`;
 }
 
 const typeLabel: Record<string, string> = {
@@ -51,7 +63,9 @@ export default async function EarningsPage() {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("role, total_earnings, jobs_completed")
+    .select(
+      "role, total_earnings, jobs_completed, bank_code, bank_name, account_number, account_name"
+    )
     .eq("id", user.id)
     .maybeSingle();
 
@@ -59,6 +73,10 @@ export default async function EarningsPage() {
   if (isClient) {
     redirect("/payments");
   }
+
+  const bankReady = Boolean(
+    profile?.account_number && profile?.bank_code && profile?.account_name
+  );
 
   const { data: txs } = await supabase
     .from("transactions")
@@ -87,11 +105,18 @@ export default async function EarningsPage() {
   const failedPayouts = (txs || []).filter(
     (t) => t.type === "payout" && t.status === "failed"
   );
+  const completedPayouts = (txs || []).filter(
+    (t) => t.type === "payout" && t.status === "completed"
+  );
   const pendingPayoutTotal = pendingPayouts.reduce(
     (s, t) => s + Number(t.amount),
     0
   );
   const failedPayoutTotal = failedPayouts.reduce(
+    (s, t) => s + Number(t.amount),
+    0
+  );
+  const completedPayoutTotal = completedPayouts.reduce(
     (s, t) => s + Number(t.amount),
     0
   );
@@ -101,11 +126,51 @@ export default async function EarningsPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">Earnings</h1>
-        <p className="mt-1 text-gray-500">
-          Payouts from completed contracts and funds currently in escrow.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Earnings</h1>
+          <p className="mt-1 text-gray-500">
+            Payouts from completed contracts and funds currently in escrow.
+          </p>
+        </div>
+        <Button variant="outline" size="sm" asChild>
+          <Link href="/settings">
+            <Building2 className="h-4 w-4" />
+            Payout settings
+          </Link>
+        </Button>
+      </div>
+
+      {/* Bank status */}
+      <div
+        className={`rounded-xl border px-4 py-3 text-sm ${
+          bankReady
+            ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+            : "border-amber-200 bg-amber-50 text-amber-950"
+        }`}
+      >
+        {bankReady ? (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p>
+              <span className="font-semibold">Payout account ready.</span>{" "}
+              {profile?.bank_name || "Bank"} · {maskAccount(profile?.account_number)}
+              {profile?.account_name ? ` · ${profile.account_name}` : ""}
+            </p>
+            <Link href="/settings" className="font-medium underline">
+              Change
+            </Link>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p>
+              <span className="font-semibold">Add a bank account</span> so released
+              escrow can reach you. Verify the account number in Settings.
+            </p>
+            <Button size="sm" asChild>
+              <Link href="/settings">Add bank</Link>
+            </Button>
+          </div>
+        )}
       </div>
 
       {(pendingPayouts.length > 0 || failedPayouts.length > 0) && (
@@ -119,9 +184,9 @@ export default async function EarningsPage() {
                     {money(pendingPayoutTotal, "NGN")}
                   </span>{" "}
                   in {pendingPayouts.length} pending payout
-                  {pendingPayouts.length === 1 ? "" : "s"}. The contract may be
-                  marked released while Paystack finishes the transfer (e.g.
-                  wallet balance or approval).
+                  {pendingPayouts.length === 1 ? "" : "s"}. The job is marked
+                  complete; the bank transfer is waiting on Paystack (wallet
+                  balance, approvals, or business tier).
                 </p>
               )}
               {failedPayouts.length > 0 && (
@@ -130,8 +195,9 @@ export default async function EarningsPage() {
                     {money(failedPayoutTotal, "NGN")}
                   </span>{" "}
                   in {failedPayouts.length} failed payout
-                  {failedPayouts.length === 1 ? "" : "s"}. Contact support with
-                  the contract receipt if this stays unresolved.
+                  {failedPayouts.length === 1 ? "" : "s"}. Check your bank
+                  details, then contact support with the receipt if it stays
+                  unresolved.
                 </p>
               )}
             </div>
@@ -139,7 +205,7 @@ export default async function EarningsPage() {
         </div>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
           <p className="text-xs font-medium uppercase tracking-wide text-gray-500">
             Total earned
@@ -148,8 +214,20 @@ export default async function EarningsPage() {
             {money(totalEarnings, "NGN")}
           </p>
           <p className="mt-1 text-xs text-gray-400">
-            After platform fee · {jobsCompleted} job
-            {jobsCompleted === 1 ? "" : "s"} completed
+            After 10% fee · {jobsCompleted} job
+            {jobsCompleted === 1 ? "" : "s"}
+          </p>
+        </div>
+        <div className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+          <p className="text-xs font-medium uppercase tracking-wide text-gray-500">
+            Paid out
+          </p>
+          <p className="mt-2 text-2xl font-bold text-emerald-700">
+            {money(completedPayoutTotal, "NGN")}
+          </p>
+          <p className="mt-1 text-xs text-gray-400">
+            {completedPayouts.length} completed transfer
+            {completedPayouts.length === 1 ? "" : "s"}
           </p>
         </div>
         <div className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
@@ -172,8 +250,7 @@ export default async function EarningsPage() {
             {money(pendingPayoutTotal, "NGN")}
           </p>
           <p className="mt-1 text-xs text-gray-400">
-            {pendingPayouts.length} payout
-            {pendingPayouts.length === 1 ? "" : "s"} waiting on Paystack
+            Waiting on Paystack
           </p>
         </div>
       </div>
@@ -181,6 +258,9 @@ export default async function EarningsPage() {
       {(escrowed || []).length > 0 && (
         <section className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
           <h2 className="text-sm font-semibold text-gray-900">Funds in escrow</h2>
+          <p className="mt-1 text-xs text-gray-500">
+            Held until the client releases or the 2-day review window ends.
+          </p>
           <ul className="mt-3 divide-y divide-gray-50">
             {(escrowed || []).map((c) => (
               <li
@@ -194,7 +274,7 @@ export default async function EarningsPage() {
                   >
                     {c.title}
                   </Link>
-                  <p className="text-xs text-gray-500 capitalize">{c.status}</p>
+                  <p className="text-xs capitalize text-gray-500">{c.status}</p>
                 </div>
                 <span className="text-sm font-semibold text-gray-900">
                   {money(Number(c.amount), c.currency)}
@@ -206,12 +286,14 @@ export default async function EarningsPage() {
       )}
 
       <section className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
-        <h2 className="text-sm font-semibold text-gray-900">Transaction history</h2>
+        <h2 className="text-sm font-semibold text-gray-900">
+          Transaction history
+        </h2>
         {!txs || txs.length === 0 ? (
           <div className="mt-6 text-center">
             <Wallet className="mx-auto h-10 w-10 text-gray-300" />
             <p className="mt-3 text-sm text-gray-500">
-              No payouts yet. Completed contracts will show here after release.
+              No payouts yet. Completed contracts show here after release.
             </p>
           </div>
         ) : (
