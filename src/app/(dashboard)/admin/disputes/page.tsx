@@ -23,7 +23,7 @@ export default async function AdminDisputesPage() {
   const { data: disputes } = await supabase
     .from("contracts")
     .select(
-      "id, title, amount, currency, status, payment_status, dispute_reason, disputed_at, admin_notes, dispute_resolution, client_id, freelancer_id, created_at"
+      "id, title, amount, currency, status, payment_status, dispute_reason, dispute_category, dispute_opened_by, dispute_response, dispute_response_by, dispute_response_at, disputed_at, admin_notes, dispute_resolution, client_id, freelancer_id, created_at"
     )
     .eq("status", "disputed")
     .order("disputed_at", { ascending: false });
@@ -32,12 +32,14 @@ export default async function AdminDisputesPage() {
   (disputes || []).forEach((d) => {
     ids.add(d.client_id);
     ids.add(d.freelancer_id);
+    if (d.dispute_opened_by) ids.add(d.dispute_opened_by);
+    if (d.dispute_response_by) ids.add(d.dispute_response_by);
   });
 
   const { data: people } = await supabase
     .from("profiles")
     .select("id, full_name")
-    .in("id", Array.from(ids));
+    .in("id", Array.from(ids).length ? Array.from(ids) : ["00000000-0000-0000-0000-000000000000"]);
 
   const nameMap: Record<string, string> = {};
   (people || []).forEach((p) => {
@@ -49,6 +51,12 @@ export default async function AdminDisputesPage() {
     amount: Number(d.amount),
     client_name: nameMap[d.client_id] || "Client",
     freelancer_name: nameMap[d.freelancer_id] || "Freelancer",
+    opened_by_name: d.dispute_opened_by
+      ? nameMap[d.dispute_opened_by] || "User"
+      : null,
+    response_by_name: d.dispute_response_by
+      ? nameMap[d.dispute_response_by] || "User"
+      : null,
   }));
 
   return (
@@ -59,7 +67,7 @@ export default async function AdminDisputesPage() {
         </p>
         <h1 className="text-2xl font-bold text-gray-900">Disputes</h1>
         <p className="mt-1 text-gray-500">
-          Review open disputes and choose release, refund, or hold.
+          Review open disputes and choose release, refund, or hold. Funds stay in escrow until you decide.
         </p>
       </div>
 
