@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -39,10 +39,8 @@ export function AdminUsersClient({
   const [error, setError] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
 
-  // Keep in sync when server revalidates
-  useMemo(() => {
+  useEffect(() => {
     setUsers(initialUsers);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialUsers]);
 
   const counts = useMemo(() => {
@@ -85,7 +83,6 @@ export function AdminUsersClient({
         setBusyId(null);
         return;
       }
-      // Optimistic + authoritative from API
       setUsers((prev) =>
         prev.map((u) =>
           u.id === id
@@ -135,7 +132,6 @@ export function AdminUsersClient({
         </div>
       )}
 
-      {/* Role switch */}
       <div className="flex rounded-lg border border-gray-200 bg-gray-50 p-1">
         {(
           [
@@ -208,9 +204,8 @@ export function AdminUsersClient({
                     {u.headline ? ` · ${u.headline}` : ""}
                   </p>
                   <p className="mt-1 text-xs text-gray-400">
-                    {u.jobs_label ||
-                      `${u.jobs_completed} jobs`}{" "}
-                    · ★ {u.average_rating.toFixed(1)} · ₦
+                    {u.jobs_label || `${u.jobs_completed} jobs`} · ★{" "}
+                    {u.average_rating.toFixed(1)} · ₦
                     {u.total_earnings.toLocaleString()}
                   </p>
                 </div>
@@ -219,9 +214,7 @@ export function AdminUsersClient({
                     size="sm"
                     variant={verified ? "outline" : "default"}
                     disabled={busy}
-                    onClick={() =>
-                      patchUser(u.id, { is_verified: !verified })
-                    }
+                    onClick={() => patchUser(u.id, { is_verified: !verified })}
                   >
                     {busy ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
