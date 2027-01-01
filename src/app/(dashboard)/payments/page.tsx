@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { AlertCircle, CreditCard, Receipt } from "lucide-react";
+import { AlertCircle } from "lucide-react";
+import { PaymentsHistoryClient } from "./payments-history-client";
 
 function money(amount: number, currency: string | null) {
   const symbol =
@@ -10,36 +11,6 @@ function money(amount: number, currency: string | null) {
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
   })}`;
-}
-
-const typeLabel: Record<string, string> = {
-  escrow_fund: "Paid into escrow",
-  platform_fee: "Platform fee",
-  payout: "Payout",
-  refund: "Refund",
-};
-
-function statusBadge(status: string | null) {
-  const s = (status || "completed").toLowerCase();
-  if (s === "pending") {
-    return (
-      <span className="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-inset ring-amber-200">
-        Pending
-      </span>
-    );
-  }
-  if (s === "failed") {
-    return (
-      <span className="inline-flex items-center rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700 ring-1 ring-inset ring-red-200">
-        Failed
-      </span>
-    );
-  }
-  return (
-    <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-200">
-      Completed
-    </span>
-  );
 }
 
 function contractStatusBadge(status: string | null) {
@@ -75,6 +46,8 @@ function nextStepForEscrow(status: string | null) {
   return "Open contract for details";
 }
 
+const CLIENT_TX_TYPES = ["escrow_fund", "platform_fee", "refund"] as const;
+
 export default async function PaymentsPage() {
   const supabase = await createClient();
   const {
@@ -92,14 +65,16 @@ export default async function PaymentsPage() {
     redirect("/earnings");
   }
 
+  // Client-relevant types only (no freelancer payout rows)
   const { data: txs } = await supabase
     .from("transactions")
     .select(
       "id, type, amount, currency, status, description, paystack_reference, created_at, contract_id, metadata"
     )
     .eq("user_id", user.id)
+    .in("type", [...CLIENT_TX_TYPES])
     .order("created_at", { ascending: false })
-    .limit(50);
+    .limit(80);
 
   const funded = (txs || []).filter((t) => t.type === "escrow_fund");
   const fees = (txs || []).filter((t) => t.type === "platform_fee");
@@ -131,7 +106,6 @@ export default async function PaymentsPage() {
     0
   );
 
-  // Money that left escrow to freelancers (completed contracts for this client)
   const { data: releasedContracts } = await supabase
     .from("contracts")
     .select("amount, freelancer_payout_amount, platform_fee_amount")
@@ -141,10 +115,14 @@ export default async function PaymentsPage() {
   const releasedTotal = (releasedContracts || []).reduce((s, c) => {
     const payout = Number(c.freelancer_payout_amount);
     if (payout > 0) return s + payout;
-    // Fallback: amount minus fee if payout not stored
     const fee = Number(c.platform_fee_amount) || Number(c.amount) * 0.1;
     return s + Math.max(0, Number(c.amount) - fee);
   }, 0);
+
+  const historyRows = (txs || []).map((t) => ({
+    ...t,
+    metadata: (t.metadata as Record<string, unknown> | null) || null,
+  }));
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -265,85 +243,7 @@ export default async function PaymentsPage() {
         </section>
       )}
 
-      <section className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
-        <h2 className="text-sm font-semibold text-gray-900">Transaction history</h2>
-        {!txs || txs.length === 0 ? (
-          <div className="mt-6 text-center">
-            <CreditCard className="mx-auto h-10 w-10 text-gray-300" />
-            <p className="mt-3 text-sm text-gray-500">
-              No payments yet. When you fund a contract, it will appear here.
-            </p>
-            <Link
-              href="/contracts"
-              className="mt-2 inline-block text-sm font-medium text-brand hover:underline"
-            >
-              Go to contracts →
-            </Link>
-          </div>
-        ) : (
-          <ul className="mt-3 divide-y divide-gray-50">
-            {txs.map((t) => {
-              const meta = (t.metadata || {}) as {
-                transfer_message?: string | null;
-                dispute_resolution?: string;
-              };
-              const isRefund = t.type === "refund";
-              return (
-                <li
-                  key={t.id}
-                  className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-sm font-medium text-gray-900">
-                        {typeLabel[t.type] || t.type}
-                      </p>
-                      {statusBadge(t.status)}
-                    </div>
-                    <p className="text-xs text-gray-500">{t.description || "—"}</p>
-                    <p className="mt-0.5 text-xs text-gray-400">
-                      {t.created_at
-                        ? new Date(t.created_at).toLocaleString()
-                        : ""}
-                    </p>
-                    {(t.status === "pending" || t.status === "failed") &&
-                      meta.transfer_message && (
-                        <p
-                          className={`mt-1 text-xs ${
-                            t.status === "failed"
-                              ? "text-red-600"
-                              : "text-amber-700"
-                          }`}
-                        >
-                          {meta.transfer_message}
-                        </p>
-                      )}
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <span
-                      className={`text-sm font-semibold ${
-                        isRefund ? "text-emerald-700" : "text-gray-900"
-                      }`}
-                    >
-                      {isRefund ? "+" : ""}
-                      {money(Number(t.amount), t.currency)}
-                    </span>
-                    {t.contract_id && (
-                      <Link
-                        href={`/contracts/${t.contract_id}/receipt`}
-                        className="inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline"
-                      >
-                        <Receipt className="h-3.5 w-3.5" />
-                        Receipt
-                      </Link>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
+      <PaymentsHistoryClient txs={historyRows} />
     </div>
   );
 }
